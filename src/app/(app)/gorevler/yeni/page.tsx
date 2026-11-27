@@ -29,6 +29,8 @@ export default async function NewTaskPage() {
           dom: Number(today.slice(8, 10)),
           remind: "",
           subtasks: [],
+          target: 1,
+          private: false,
         }}
       />
     </>

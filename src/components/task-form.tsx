@@ -23,6 +23,10 @@ export type TaskFormValues = {
   dom: number;
   remind: string;
   subtasks: { id?: number; key: string; title: string; xp: number }[];
+  /** Günde kaç kez (ör. 8 bardak su); 1 = normal görev */
+  target: number;
+  /** Gizli: sadece oluşturan görür */
+  private: boolean;
 };
 
 function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
@@ -197,6 +201,35 @@ export default function TaskForm({
         </div>
       )}
 
+      {v.kind !== "once" && (
+        <div>
+          <Label hint="Ör. günde 8 bardak su: her içişte bir bardağı işaretlersin, hepsi dolunca görev biter">
+            Günde kaç kez?
+          </Label>
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn bg-surface px-4 text-ink" onClick={() => set("target", Math.max(1, v.target - 1))} aria-label="Azalt">
+              −
+            </button>
+            <input
+              className="input w-20 text-center"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={20}
+              name="target"
+              value={v.target}
+              onChange={(e) => set("target", Math.max(1, Math.min(20, Math.round(Number(e.target.value) || 1))))}
+              aria-label="Günde kaç kez"
+            />
+            <button type="button" className="btn bg-surface px-4 text-ink" onClick={() => set("target", Math.min(20, v.target + 1))} aria-label="Artır">
+              +
+            </button>
+            <span className="text-sm text-muted">{v.target > 1 ? `${v.target} kez işaretlenince biter` : "bir kez yeter"}</span>
+          </div>
+        </div>
+      )}
+      {v.kind === "once" && <input type="hidden" name="target" value={1} />}
+
       <div>
         <Label hint="Seçtiğin saatte telefonuna bildirim gelir">Hatırlatma saati</Label>
         <div className="flex gap-2">
@@ -294,7 +327,27 @@ export default function TaskForm({
         )}
       </div>
 
-      {v.who !== "both" && (
+      {v.who === "me" && (
+        <label className="card flex cursor-pointer items-center gap-3 p-4">
+          <input
+            type="checkbox"
+            name="private"
+            checked={v.private}
+            onChange={(e) => {
+              set("private", e.target.checked);
+              if (e.target.checked) set("approval", false);
+            }}
+            className="h-6 w-6 accent-[var(--brand)]"
+          />
+          <div className="flex-1">
+            <div className="font-black">🔒 Gizli görev</div>
+            <div className="text-xs font-semibold text-muted">
+              Sadece sen görürsün. {partnerName} bu görevi hiçbir yerde göremez (liste, sayılar, takvim, istatistik).
+            </div>
+          </div>
+        </label>
+      )}
+      {v.who !== "both" && !(v.who === "me" && v.private) && (
         <label className="card flex cursor-pointer items-center gap-3 p-4">
           <input
             type="checkbox"
@@ -311,7 +364,7 @@ export default function TaskForm({
           </div>
         </label>
       )}
-      {v.who !== "both" && v.approval && (
+      {v.who !== "both" && v.approval && !(v.who === "me" && v.private) && (
         <label className="card flex cursor-pointer items-center gap-3 p-4">
           <input
             type="checkbox"

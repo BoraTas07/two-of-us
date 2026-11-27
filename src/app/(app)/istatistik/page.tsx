@@ -4,7 +4,7 @@ import { sql } from "@/lib/db";
 import { dayResult } from "@/lib/game";
 import { addDays, formatRelative, todayStr, WEEKDAYS_SHORT, weekday } from "@/lib/time";
 import { colorOf, type Profile } from "@/lib/types";
-import { loadState } from "@/lib/views";
+import { loadState, visibleTo } from "@/lib/views";
 import { Avatar, Empty, SectionTitle } from "@/components/ui";
 
 export const metadata = { title: "İstatistik — Two Of Us" };
@@ -48,7 +48,7 @@ export default async function StatsPage() {
     let due = 0;
     let done = 0;
     for (let d = from30; d < today; d = addDays(d, 1)) {
-      const r = dayResult(pid, d, state.tasks, state.idx);
+      const r = dayResult(pid, d, visibleTo(state.tasks, me.id), state.idx);
       due += r.due;
       done += r.done;
     }
@@ -56,18 +56,30 @@ export default async function StatsPage() {
   };
 
   const counts = await sql<{ profile_id: number; n: number }[]>`
-    select profile_id, count(*)::int as n from completions
-    where status = 'approved' and occ_date >= ${from30} group by profile_id`;
+    select c.profile_id, count(*)::int as n from completions c join tasks t on t.id = c.task_id
+    where c.status = 'approved' and c.occ_date >= ${from30} and (not t.private or t.creator_id = ${me.id})
+    group by c.profile_id`;
   const countOf = (pid: number) => counts.find((c) => c.profile_id === pid)?.n ?? 0;
   const xp30 = (pid: number) => xpRows.filter((r) => r.profile_id === pid).reduce((s, r) => s + r.total, 0);
 
   const top = await sql<{ title: string; emoji: string; n: number }[]>`
     select t.title, t.emoji, count(*)::int as n from completions c join tasks t on t.id = c.task_id
-    where c.occ_date >= ${from30} and c.status = 'approved'
+    where c.occ_date >= ${from30} and c.status = 'approved' and (not t.private or t.creator_id = ${me.id})
     group by t.id, t.title, t.emoji order by n desc limit 5`;
 
   const feed = await sql<{ profile_id: number; amount: number; kind: string; note: string; created_at: Date }[]>`
-    select profile_id, amount, kind, note, created_at from xp_events order by created_at desc limit 25`;
+    select e.profile_id, e.amount, e.kind,
+      case when t.private and t.creator_id <> ${me.id} then 'Gizli görev' else e.note end as note, e.created_at
+    from xp_events e
+    left join completions c on c.id = e.completion_id
+    left join subtask_completions sc on sc.id = e.subtask_completion_id
+    left join tasks t on t.id = coalesce(c.task_id, sc.task_id)
+    union all
+    select p.profile_id, -p.amount, 'penalty',
+      case when t.private and t.creator_id <> ${me.id} then 'Süresi geçti: gizli görev' else 'Süresi geçti: ' || p.title end,
+      p.created_at
+    from penalties p left join tasks t on t.id = p.task_id
+    order by created_at desc limit 25`;
 
   const people = [me, partner];
   const nobody = xpRows.length === 0 && feed.length === 0;
@@ -178,7 +190,7 @@ export default async function StatsPage() {
             {feed.map((f, i) => {
               const p = f.profile_id === me.id ? me : partner;
               const icon =
-                ({ streak: "🔥", goal: "🏆", swap: "🔄", question: "❓", dream: "✨" } as Record<string, string>)[f.kind] ?? "✅";
+                ({ streak: "🔥", goal: "🏆", swap: "🔄", question: "❓", dream: "✨", penalty: "⏰" } as Record<string, string>)[f.kind] ?? "✅";
               return (
                 <div key={i} className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold">
                   <Avatar emoji={p.emoji} color={p.color} size={28} />

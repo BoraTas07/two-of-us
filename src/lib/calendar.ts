@@ -15,7 +15,7 @@ export type DaySummary = {
   dreams: number;
 };
 
-export async function monthSummary(month: string): Promise<Map<string, DaySummary>> {
+export async function monthSummary(month: string, viewerId: number): Promise<Map<string, DaySummary>> {
   await ensureSchema();
   const from = `${month}-01`;
   const to = addDays(from, daysInMonth(from) - 1);
@@ -34,7 +34,9 @@ export async function monthSummary(month: string): Promise<Map<string, DaySummar
     sql<{ day: string; n: number }[]>`
       select to_char(created_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') as day, count(*)::int as n from moments group by 1 having to_char(created_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') between ${from} and ${to}`,
     sql<{ day: string; n: number }[]>`
-      select to_char(completed_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') as day, count(*)::int as n from completions where status = 'approved'
+      select to_char(c.completed_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') as day, count(*)::int as n
+      from completions c join tasks t on t.id = c.task_id
+      where c.status = 'approved' and (not t.private or t.creator_id = ${viewerId})
       group by 1 having to_char(completed_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') between ${from} and ${to}`,
     sql<{ day: string; n: number }[]>`
       select to_char(done_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') as day, count(*)::int as n from dreams where done_at is not null and not archived
@@ -50,7 +52,7 @@ export async function monthSummary(month: string): Promise<Map<string, DaySummar
   return map;
 }
 
-export async function dayDetail(day: string) {
+export async function dayDetail(day: string, viewerId: number) {
   await ensureSchema();
   const [moods, songs, deeds, moments, tasks, question, answers, dreams] = await Promise.all([
     sql<{ profile_id: number; mood: string; note: string }[]>`
@@ -65,7 +67,8 @@ export async function dayDetail(day: string) {
     sql<{ title: string; emoji: string; profile_id: number; shared: boolean }[]>`
       select t.title, t.emoji, c.profile_id, t.assignee_id is null as shared
       from completions c join tasks t on t.id = c.task_id
-      where c.status = 'approved' and to_char(c.completed_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') = ${day} order by c.completed_at`,
+      where c.status = 'approved' and to_char(c.completed_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') = ${day}
+        and (not t.private or t.creator_id = ${viewerId}) order by c.completed_at`,
     sql<{ text: string }[]>`select text from daily_questions where day = ${day}`,
     sql<{ profile_id: number; text: string }[]>`select profile_id, text from answers where day = ${day}`,
     sql<{ id: number; title: string; emoji: string; has_photo: boolean }[]>`

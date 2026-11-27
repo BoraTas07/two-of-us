@@ -29,7 +29,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         ? today
         : null;
 
-  const [summary, detail] = await Promise.all([monthSummary(month), selected ? dayDetail(selected) : null]);
+  const [summary, detail] = await Promise.all([monthSummary(month, me.id), selected ? dayDetail(selected, me.id) : null]);
   const name = (id: number) => (id === me.id ? "Sen" : partner.name);
   const emo = (id: number) => (id === me.id ? me.emoji : partner.emoji);
   const [y, m] = month.split("-").map(Number);

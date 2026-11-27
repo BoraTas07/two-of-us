@@ -47,7 +47,9 @@ export async function balanceOf(profileId: number, db: Db = sql): Promise<number
              or exists (select 1 from completions c where c.task_id = swaps.task_id and c.profile_id = swaps.to_id
                         and c.status = 'pending'
                         and to_char(c.completed_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD') = swaps.occ_date))) as swapped`;
-  return r.earned - r.spent - r.swapped;
+  const [{ fined }] = await db<{ fined: number }[]>`
+    select coalesce(sum(amount), 0)::int as fined from penalties where profile_id = ${profileId}`;
+  return r.earned - r.spent - r.swapped - fined;
 }
 
 export async function getReward(id: number): Promise<Reward | undefined> {

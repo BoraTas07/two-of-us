@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { allProfiles, signAction } from "@/lib/auth";
-import { activeTasks, completionFor, loadSubtasks, evaluateStreaks, indexCompletions, loadCompletions, relevantTo } from "@/lib/game";
+import { activeTasks, applyPenalties, completionFor, loadSubtasks, evaluateStreaks, indexCompletions, loadCompletions, relevantTo } from "@/lib/game";
 import { setConfig } from "@/lib/db";
 import { purgeOldPhotos } from "@/lib/photos";
 import { purgeOldNotifications } from "@/lib/notifications";
@@ -38,6 +38,7 @@ export async function GET(req: Request) {
   const hm = nowHM(now);
 
   await evaluateStreaks(today);
+  await applyPenalties(today);
   await purgeOldPhotos();
   await purgeOldNotifications();
 

@@ -40,6 +40,7 @@ export async function offerSwap(me: Profile, partner: Profile, taskId: number, b
   const t = await getTask(taskId);
   if (!t || t.archived) return "Görev bulunamadı.";
   if (t.assignee_id === null) return "Ortak görevler takas edilemez.";
+  if (t.private) return "Gizli görevler takas edilemez.";
   if (assigneeOn(t, today) !== me.id) return "Sadece bugün sana ait bir görevi teklif edebilirsin.";
   if (t.kind !== "once" && !isDueOn(t, today)) return "Bu görev bugün yapılacaklar arasında değil.";
   const done =

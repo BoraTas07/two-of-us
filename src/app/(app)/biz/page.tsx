@@ -41,7 +41,7 @@ export default async function UsPage() {
   const week = weekStart(today);
   const state = await loadState(today);
   const totals = await xpTotals();
-  const people = [await personSummary(me, state, totals), await personSummary(partner, state, totals)];
+  const people = [await personSummary(me, state, totals), await personSummary(partner, state, totals, me.id)];
   const target = await weeklyGoalTarget();
   const progress = await weekProgress(week);
   const reached = progress.total >= target;

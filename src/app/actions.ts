@@ -24,6 +24,7 @@ import { reactSong, removeTodaySong, shareSong } from "@/lib/songs";
 import { addDeed, removeDeed, setMood, thankDeed } from "@/lib/moods";
 import { addComment, deleteComment, deleteMoment, reactMoment } from "@/lib/moments";
 import { answerSwap, cancelSwap, offerSwap } from "@/lib/swaps";
+import { addGlass, removeGlass } from "@/lib/counts";
 import { addCustomQuestion, answerQuestion, removeCustomQuestion } from "@/lib/questions";
 import { addDream, removeDream } from "@/lib/dreams";
 import { addItems, clearChecked, removeItem, toggleItem } from "@/lib/shopping";
@@ -164,7 +165,9 @@ export async function saveTaskAction(_: FormState, form: FormData): Promise<Form
   if (!Number.isInteger(xpRaw) || xpRaw < minXp || xpRaw > MAX_CARROTS)
     return { error: `Havuç ${minXp} ile ${MAX_CARROTS} arasında olmalı.` };
   const xp = xpRaw;
-  const requiresApproval = assignee !== null && form.get("approval") === "on";
+  const isPrivate = assignee === me.id && form.get("private") === "on";
+  const target = kind === "once" ? 1 : Math.max(1, Math.min(20, Math.round(Number(form.get("target")) || 1)));
+  const requiresApproval = assignee !== null && !isPrivate && form.get("approval") === "on";
   const requiresPhoto = requiresApproval && form.get("photo") === "on";
   const remind = String(form.get("remind") ?? "");
   const remindTime = /^\d{2}:\d{2}$/.test(remind) ? remind : null;
@@ -194,10 +197,12 @@ export async function saveTaskAction(_: FormState, form: FormData): Promise<Form
     const existing = await getTask(id);
     if (!existing || existing.archived) return { error: "Görev bulunamadı." };
     if (existing.creator_id !== me.id) return { error: "Bu görevi sadece oluşturan kişi değiştirebilir." };
+    // Partneri ilgilendiren bir görev gizliye çevrilemez (onun gördüğü bir şey kaybolmasın)
+    if (isPrivate && existing.assignee_id !== me.id) return { error: "Sadece kendine ait görevler gizli olabilir." };
     await sql`
       update tasks set title = ${title}, emoji = ${emoji}, notes = ${notes}, kind = ${kind},
         assignee_id = ${assignee}, xp = ${xp}, requires_approval = ${requiresApproval},
-        requires_photo = ${requiresPhoto},
+        requires_photo = ${requiresPhoto}, target_count = ${target}, private = ${isPrivate},
         due_date = ${dueDate}, repeat = ${repeat}, repeat_days = ${repeatDays}::int[],
         repeat_dom = ${repeatDom}, remind_time = ${remindTime}
       where id = ${id}`;
@@ -205,9 +210,9 @@ export async function saveTaskAction(_: FormState, form: FormData): Promise<Form
   } else {
     const [created] = await sql<{ id: number }[]>`
       insert into tasks (title, emoji, notes, kind, creator_id, assignee_id, xp, requires_approval, requires_photo,
-                         due_date, repeat, repeat_days, repeat_dom, remind_time, start_date)
+                         due_date, repeat, repeat_days, repeat_dom, remind_time, start_date, target_count, private)
       values (${title}, ${emoji}, ${notes}, ${kind}, ${me.id}, ${assignee}, ${xp}, ${requiresApproval}, ${requiresPhoto},
-              ${dueDate}, ${repeat}, ${repeatDays}::int[], ${repeatDom}, ${remindTime}, ${todayStr()})
+              ${dueDate}, ${repeat}, ${repeatDays}::int[], ${repeatDom}, ${remindTime}, ${todayStr()}, ${target}, ${isPrivate})
       returning id`;
     await saveSubtasks(created.id, subs);
     if (assignee !== me.id) {
@@ -660,4 +665,24 @@ export async function setAnniversaryAction(date: string) {
   await setConfig("anniversary", date);
   refresh();
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- sayaçlı görevler (bardak)
+
+export async function addGlassAction(taskId: number) {
+  const { me } = await requireUser();
+  try {
+    const r = await addGlass(me, taskId);
+    refresh();
+    return r;
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+export async function removeGlassAction(taskId: number) {
+  const { me } = await requireUser();
+  const r = await removeGlass(me, taskId);
+  refresh();
+  return r;
 }

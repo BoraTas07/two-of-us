@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { evaluateStreaks, xpTotals } from "@/lib/game";
+import { applyPenalties, evaluateStreaks, xpTotals } from "@/lib/game";
 import { loadState, personSummary } from "@/lib/views";
 import { Avatar } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await requireUser();
   // Geçmiş günleri seriye işle (zamanlayıcı çalışmasa bile seri doğru kalır)
   await evaluateStreaks();
+  await applyPenalties();
   const { me, partner } = await requireUser();
   const state = await loadState();
   const s = await personSummary(me, state, await xpTotals());

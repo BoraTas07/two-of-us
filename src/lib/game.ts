@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { BADGES, BADGE_BY_ID, type Badge, type BadgeStats } from "./badges";
 import { signAction } from "./auth";
-import { ensureSchema, getConfig, sql, txGuard } from "./db";
+import { ensureSchema, getConfig, getOrCreateConfig, sql, txGuard } from "./db";
 import { GOAL_BONUS, STREAK_BONUS, levelFromXp } from "./levels";
 import { sendPush, type PushMessage } from "./push";
 import { storeNotification } from "./notifications";
@@ -419,7 +419,7 @@ export async function loadSubCompletions(from: string): Promise<SubCompletion[]>
 }
 
 /** Görevin hangi "gün"üne ait olduğu: tekrarlıda bugün, tek seferlikte sabit bir anahtar */
-function occFor(task: Task, today: string): string {
+export function occFor(task: Task, today: string): string {
   return task.kind === "once" ? (task.due_date ?? task.start_date) : today;
 }
 
@@ -571,7 +571,15 @@ export async function completeTask(me: Profile, taskId: number): Promise<Complet
       if (status === "approved") earned += sub.xp;
     }
   }
-  return finishTask(me, partner, task, occ, status, today, levelBefore, earned);
+  const res = await finishTask(me, partner, task, occ, status, today, levelBefore, earned);
+  if (task.target_count > 1) await setCount(task.id, occ, task.target_count);
+  return res;
+}
+
+/** Sayaçlı görevin (ör. 8 bardak su) o günkü sayısını yazar */
+export async function setCount(taskId: number, occ: string, count: number) {
+  await sql`insert into task_counts (task_id, occ_date, count) values (${taskId}, ${occ}, ${count})
+            on conflict (task_id, occ_date) do update set count = excluded.count, updated_at = now()`;
 }
 
 /** Tek bir alt görevi işaretler; hepsi bittiyse ana görevi de tamamlar. */
@@ -624,6 +632,7 @@ export async function undoCompletion(me: Profile, taskId: number): Promise<void>
   for (const r of removed) {
     await sql`delete from subtask_completions
               where task_id = ${taskId} and occ_date = ${r.occ_date} and profile_id = ${me.id}`;
+    if (task.target_count > 1) await setCount(taskId, r.occ_date, task.target_count - 1);
   }
 }
 
@@ -683,3 +692,42 @@ export async function decideCompletion(me: Profile, completionId: number, approv
 }
 
 export { BADGE_BY_ID };
+
+// ---------------------------------------------------------------- süresi geçen görev cezası
+
+/**
+ * Tarihi geçmiş ve hiç tamamlanmamış tek seferlik görevler için bir kez, görevin havucunun yarısı
+ * kadar ceza keser (ortak görevde ikinize de). Ceza bakiyeden düşer, seviyeyi etkilemez.
+ * Özellik açıldığı günden önceki görevlere geriye dönük ceza kesilmez.
+ */
+export async function applyPenalties(today = todayStr()): Promise<void> {
+  await ensureSchema();
+  const since = await getOrCreateConfig("penalty_since", () => today);
+  const due = await sql<{ id: number; title: string; emoji: string; total: number; assignee_id: number | null }[]>`
+    select t.id, t.title, t.emoji, t.assignee_id,
+      (t.xp + coalesce((select sum(s.xp) from subtasks s where s.task_id = t.id and not s.archived), 0))::int as total
+    from tasks t
+    where not t.archived and t.kind = 'once' and t.due_date is not null
+      and t.due_date < ${today} and t.due_date >= ${since}
+      and not exists (select 1 from completions c where c.task_id = t.id)
+      and not exists (select 1 from penalties p where p.task_id = t.id)`;
+  if (!due.length) return;
+  const everyone = (await sql<{ id: number }[]>`select id from profiles`).map((p) => p.id);
+  for (const t of due) {
+    const amount = Math.ceil(t.total / 2);
+    if (amount <= 0) continue;
+    for (const pid of t.assignee_id === null ? everyone : [t.assignee_id]) {
+      const [row] = await sql<{ id: number }[]>`
+        insert into penalties (profile_id, task_id, title, amount, day)
+        values (${pid}, ${t.id}, ${t.title}, ${amount}, ${today})
+        on conflict (task_id, profile_id) do nothing returning id`;
+      if (row)
+        notifyLater(pid, {
+          title: `⏰ Süresi geçti: ${t.emoji} ${t.title}`,
+          body: `Zamanında yapılmadığı için −${amount} 🥕 ceza.`,
+          url: `/gorevler/${t.id}`,
+          tag: `penalty-${t.id}`,
+        });
+    }
+  }
+}

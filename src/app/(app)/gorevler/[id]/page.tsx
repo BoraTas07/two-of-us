@@ -18,7 +18,7 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   const { me, partner } = await requireUser();
   const { id } = await params;
   const t = await getTask(Number(id));
-  if (!t || t.archived) notFound();
+  if (!t || t.archived || (t.private && t.creator_id !== me.id)) notFound();
   const today = todayStr();
 
   const history = await sql<{ occ_date: string; profile_id: number; status: string }[]>`
@@ -106,6 +106,8 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
           dom: t.repeat_dom ?? Number(today.slice(8, 10)),
           remind: t.remind_time ?? "",
           subtasks: subs.map((x) => ({ id: x.id, key: `s${x.id}`, title: x.title, xp: x.xp })),
+          target: t.target_count,
+          private: t.private,
         }}
       />
       )}

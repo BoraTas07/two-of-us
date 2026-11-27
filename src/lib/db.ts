@@ -395,6 +395,29 @@ create index if not exists shopping_open on shopping_items (cleared_at, id);
 alter table profiles add column if not exists theme text not null default 'auto';
 alter table profiles add column if not exists decor boolean not null default true;
 alter table profiles add column if not exists birthday text;
+
+-- Günde kaç kez (ör. 8 bardak su) ve gizli görev (sadece oluşturan görür)
+alter table tasks add column if not exists target_count int not null default 1;
+alter table tasks add column if not exists private boolean not null default false;
+create table if not exists task_counts (
+  task_id int not null references tasks(id) on delete cascade,
+  occ_date text not null,
+  count int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (task_id, occ_date)
+);
+
+-- Süresi geçen tarihli görevler için ceza (bakiyeden düşer, seviyeyi etkilemez)
+create table if not exists penalties (
+  id serial primary key,
+  profile_id int not null references profiles(id) on delete cascade,
+  task_id int references tasks(id) on delete set null,
+  title text not null,
+  amount int not null,
+  day text not null,
+  created_at timestamptz not null default now(),
+  unique (task_id, profile_id)
+);
 `;
 
 /**
@@ -402,7 +425,7 @@ alter table profiles add column if not exists birthday text;
  * HİÇ şema komutu (ALTER TABLE vb.) çalışmaz. ALTER TABLE tabloyu tamamen kilitler; her açılışta
  * çalıştırmak, yarım kalmış bir bağlantı kilit tutarken bütün uygulamayı kilitleyebiliyordu.
  */
-const SCHEMA_VERSION = "17";
+const SCHEMA_VERSION = "18";
 
 /** Bir işlemin (transaction) asla sonsuza dek beklememesi için sınırlar */
 export async function txGuard(tx: { unsafe: postgres.Sql["unsafe"] }, statementSec = 15) {

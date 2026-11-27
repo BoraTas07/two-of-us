@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
-import { completeAction, completeSubtaskAction, undoAction, undoSubtaskAction } from "@/app/actions";
+import { addGlassAction, completeAction, completeSubtaskAction, removeGlassAction, undoAction, undoSubtaskAction } from "@/app/actions";
 import { formatRelative } from "@/lib/time";
 import { ablative, dative } from "@/lib/tr";
 import type { SubItem, TaskItem } from "@/lib/views";
@@ -78,7 +78,9 @@ export default function TaskCard({
 
   // Sade bilgi satırı: "37 havuç · her gün · 20:00" + gerekiyorsa küçük renkli etiketler
   const facts: string[] = [];
-  facts.push(`${subCount ? subTotal : item.xp} havuç`);
+  if (item.private) facts.push("🔒 gizli");
+  facts.push(`${subCount ? subTotal : item.xp} 🥕`);
+  if (item.target > 1) facts.push(`${item.count}/${item.target}${isWater(item) ? " bardak" : ""}`);
   if (item.shared) facts.push("birlikte");
   if (item.kind === "habit") facts.push(`🔥 ${item.habitStreak} gün`);
   if (item.kind !== "once" && item.repeatText) facts.push(item.repeatText.toLocaleLowerCase("tr"));
@@ -90,7 +92,7 @@ export default function TaskCard({
   if (subCount) facts.push(`${subDone}/${subCount} adım`);
 
   const tags: React.ReactNode[] = [];
-  if (item.overdue) tags.push(<span key="o" className="text-danger">Gecikti</span>);
+  if (item.overdue) tags.push(<span key="o" className="text-danger">Süresi geçti{item.penalty ? ` · −${item.penalty} 🥕 ceza` : ""}</span>);
   if (item.objected) tags.push(<span key="x" className="text-xp-ink">⚖️ İtiraz var</span>);
   if (item.swap?.status === "accepted")
     tags.push(
@@ -167,6 +169,9 @@ export default function TaskCard({
           </button>
         )}
       </div>
+      {item.target > 1 && (
+        <GlassRow key={`${item.id}-${item.count}-${done ? 1 : 0}`} item={item} canEdit={item.canComplete || mineDone} onError={setError} />
+      )}
       {done?.status === "pending" && mineDone && item.completionId && (
         <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-bg px-3 py-2 text-xs font-semibold">
           {item.photo === "viewed" ? (
@@ -310,5 +315,91 @@ function SubRow({
         <span className={`text-xs font-semibold ${done ? "text-muted" : "text-xp-ink"}`}>🥕 {sub.xp}</span>
       </button>
     </li>
+  );
+}
+
+const WATER = ["💧", "🥤", "🥛", "🚰", "🫗", "🍵", "☕", "🧃"];
+function isWater(item: TaskItem) {
+  return WATER.includes(item.emoji) || /(^|\s)su(\s|$|yu|y)/.test(item.title.toLocaleLowerCase("tr"));
+}
+
+/** Sayaçlı görev: bardaklar (su) ya da noktalar. Boş olana dokun → bir tane doldur; son dolana dokun → geri al. */
+function GlassRow({ item, canEdit, onError }: { item: TaskItem; canEdit: boolean; onError: (e: string | null) => void }) {
+  const [busy, start] = useTransition();
+  const [count, setCount] = useState(item.count);
+  const water = isWater(item);
+
+  function tap(i: number, e: React.MouseEvent<HTMLButtonElement>) {
+    if (busy || !canEdit) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    onError(null);
+    if (i >= count) {
+      setCount(count + 1);
+      start(async () => {
+        const r = await addGlassAction(item.id);
+        if ("error" in r) {
+          setCount(count);
+          onError(r.error);
+          return;
+        }
+        setCount(r.count);
+        if (r.result && r.result.status !== "already")
+          celebrate({ x: rect.left + rect.width / 2, y: rect.top, xp: r.result.xp, pending: r.result.status === "pending", levelUp: r.result.levelUp, badges: r.result.badges, goalReached: r.result.goalReached });
+      });
+    } else if (i === count - 1) {
+      setCount(count - 1);
+      start(async () => {
+        const r = await removeGlassAction(item.id);
+        if ("error" in r) {
+          setCount(count);
+          onError(r.error);
+        } else setCount(r.count);
+      });
+    }
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap gap-1 pl-[38px]" role="group" aria-label={`${item.title}: ${count}/${item.target}`}>
+      {Array.from({ length: item.target }, (_, i) => {
+        const full = i < count;
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => tap(i, e)}
+            disabled={!canEdit || (i !== count && i !== count - 1)}
+            aria-label={full ? `${i + 1}. ${water ? "bardak" : "kez"} (dolu)` : `${i + 1}. ${water ? "bardağı" : "kezi"} işaretle`}
+            className={`flex h-8 w-7 items-end justify-center transition-transform active:scale-90 disabled:cursor-default ${
+              full ? "text-brand" : "text-muted/60"
+            }`}
+          >
+            {water ? (
+              <svg viewBox="0 0 24 28" width="22" height="26" aria-hidden>
+                <defs>
+                  <clipPath id={`g${item.id}-${i}`}>
+                    <path d="M5 3h14l-1.7 21.2a2 2 0 0 1-2 1.8H8.7a2 2 0 0 1-2-1.8Z" />
+                  </clipPath>
+                </defs>
+                {full && (
+                  <g clipPath={`url(#g${item.id}-${i})`}>
+                    <rect x="0" y="9" width="24" height="20" fill="#7cb8d9" />
+                    <path d="M0 9.5q3-1.6 6 0t6 0 6 0 6 0V12H0Z" fill="#a9d3ea" />
+                  </g>
+                )}
+                <path
+                  d="M5 3h14l-1.7 21.2a2 2 0 0 1-2 1.8H8.7a2 2 0 0 1-2-1.8Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : (
+              <span className={`mb-1.5 block h-4 w-4 rounded-full border-[1.5px] ${full ? "border-brand bg-brand" : "border-current"}`} />
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }

@@ -54,6 +54,12 @@ export type TaskItem = {
   /** Bugünkü (ya da tek seferlik) tamamlamanın id'si ve kanıt fotoğrafı durumu */
   completionId: number | null;
   photo: PhotoState;
+  /** Günde kaç kez (sayaçlı görev) ve bugün kaç kez yapıldı */
+  target: number;
+  count: number;
+  private: boolean;
+  /** Süresi geçti ve ceza kesildi (havuç) */
+  penalty: number;
   /** Bugünkü takas durumu */
   swap: null | { id: number; status: "pending" | "accepted"; fromMe: boolean; bonus: number };
 };
@@ -71,6 +77,8 @@ type SubState = {
   objected: Set<number>;
   photos: Map<number, PhotoState>;
   swaps: Swap[];
+  counts: Map<number, number>;
+  penalties: Map<number, number>;
 };
 
 type Viewer = { meId: number; partnerName: string; sub: SubState };
@@ -124,6 +132,10 @@ function toItem(t: Task, today: string, idx: CompletionIndex, v: Viewer): TaskIt
     requiresPhoto: t.requires_photo,
     completionId: c?.id ?? null,
     photo: c ? (v.sub.photos.get(c.id) ?? null) : null,
+    target: t.target_count,
+    count: Math.min(t.target_count, c ? t.target_count : (v.sub.counts.get(t.id) ?? 0)),
+    private: t.private,
+    penalty: v.sub.penalties.get(t.id) ?? 0,
     swap: (() => {
       const sw = v.sub.swaps.find((x) => x.task_id === t.id);
       return sw ? { id: sw.id, status: sw.status, fromMe: sw.from_id === v.meId, bonus: sw.bonus } : null;
@@ -159,16 +171,36 @@ export async function loadState(today = todayStr()) {
     objected: await openObjectionTaskIds(),
     photos: await photoStates(pendingIds),
     swaps: await liveSwaps(today),
+    counts: new Map(
+      (await sql<{ task_id: number; count: number }[]>`select task_id, count from task_counts where occ_date = ${today}`).map(
+        (r) => [r.task_id, r.count] as const,
+      ),
+    ),
+    penalties: new Map(
+      (await sql<{ task_id: number; amount: number }[]>`
+        select task_id, max(amount)::int as amount from penalties where task_id is not null group by task_id`).map(
+        (r) => [r.task_id, r.amount] as const,
+      ),
+    ),
   };
   return { tasks, idx, today, sub };
+}
+
+/** Bakan kişi için görünür görevler: partnerin gizli görevleri hiç yokmuş gibi davranılır */
+export function visibleTo(tasks: Task[], viewerId: number): Task[] {
+  return tasks.filter((t) => !t.private || t.creator_id === viewerId);
 }
 
 export async function personSummary(
   p: Profile,
   state: Awaited<ReturnType<typeof loadState>>,
   totals?: Map<number, number>,
+  viewerId: number = p.id,
 ): Promise<PersonSummary> {
   const xp = (totals ?? (await xpTotals())).get(p.id) ?? 0;
+  // Partnerine bakarken onun gizli görevleri sayılara da girmez
+  const tasks = visibleTo(state.tasks, viewerId);
+  state = { ...state, tasks };
   const r = dayResult(p.id, state.today, state.tasks, state.idx);
   return {
     profile: p,
@@ -185,7 +217,7 @@ export async function todayView(me: Profile, partner: Profile) {
   const { tasks, idx, today } = state;
   const totals = await xpTotals();
 
-  const visible = tasks.filter((t) => showToday(t, today, idx));
+  const visible = visibleTo(tasks, me.id).filter((t) => showToday(t, today, idx));
   const v = { meId: me.id, partnerName: partner.name, sub: state.sub };
   const sortItems = (a: TaskItem, b: TaskItem) =>
     Number(!!a.done) - Number(!!b.done) ||
@@ -227,7 +259,7 @@ export async function todayView(me: Profile, partner: Profile) {
     week: strip,
     swapOffers,
     me: await personSummary(me, state, totals),
-    partner: await personSummary(partner, state, totals),
+    partner: await personSummary(partner, state, totals, me.id),
     mine,
     shared,
     theirs,
@@ -239,7 +271,7 @@ export async function todayView(me: Profile, partner: Profile) {
 export async function allTasksView(me: Profile, partner: Profile) {
   const { tasks, idx, today, sub } = await loadState();
   const v = { meId: me.id, partnerName: partner.name, sub };
-  const items = tasks.map((t) => toItem(t, today, idx, v));
+  const items = visibleTo(tasks, me.id).map((t) => toItem(t, today, idx, v));
   const upcomingOnce = tasks
     .filter((t) => t.kind === "once" && !idx.once.get(t.id))
     .map((t) => t.id);
@@ -261,5 +293,6 @@ export async function allTasksView(me: Profile, partner: Profile) {
 export async function taskItemView(me: Profile, partner: Profile, taskId: number): Promise<TaskItem | null> {
   const { tasks, idx, today, sub } = await loadState();
   const t = tasks.find((x) => x.id === taskId);
-  return t ? toItem(t, today, idx, { meId: me.id, partnerName: partner.name, sub }) : null;
+  if (!t || (t.private && t.creator_id !== me.id)) return null;
+  return toItem(t, today, idx, { meId: me.id, partnerName: partner.name, sub });
 }

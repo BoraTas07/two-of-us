@@ -20,6 +20,10 @@ export type Task = {
   kind: TaskKind;
   creator_id: number;
   assignee_id: number | null; // null = ortak görev
+  /** Günde kaç kez işaretlenince biter (1 = normal) */
+  target_count: number;
+  /** Gizli görev: sadece oluşturan görür */
+  private: boolean;
   /** Kabul edilmiş takaslar: gün → o gün görevi yapacak kişi */
   swapped?: Record<string, number>;
   xp: number;
