@@ -40,7 +40,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const empty =
     detail &&
     !detail.songs.length &&
-    !detail.deeds.length &&
     !detail.moments.length &&
     !detail.tasks.length &&
     !detail.answers.length &&
@@ -76,7 +75,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             if (!d) return <div key={`e${i}`} />;
             const s = summary.get(d);
             const future = d > today;
-            const dots = s ? [s.tasks && "✅", s.songs && "🎵", s.moments && "💌", s.deeds && "💝", s.answers && "❓", s.dreams && "✨"].filter(Boolean) : [];
+            const dots = s ? [s.tasks && "✅", s.songs && "🎵", s.moments && "💌", s.answers && "❓", s.dreams && "✨"].filter(Boolean) : [];
             const cls = `flex aspect-[4/5] flex-col items-center rounded-xl px-0.5 pt-1 text-xs ${
               d === selected ? "bg-brand-soft ring-2 ring-brand" : s ? "bg-bg" : ""
             } ${future ? "opacity-35" : ""}`;
@@ -123,16 +122,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       <b>{x.title}</b>
                       {x.artist && <span className="text-muted"> · {x.artist}</span>}
                       {x.reaction && <span> {x.reaction}</span>}
-                    </Row>
-                  ))}
-                </Box>
-              )}
-              {detail.deeds.length > 0 && (
-                <Box title="💝 Birbiriniz için">
-                  {detail.deeds.map((x, i) => (
-                    <Row key={i} who={emo(x.from_id)}>
-                      {x.emoji} {x.text}
-                      {x.thanked && " ❤️"}
                     </Row>
                   ))}
                 </Box>

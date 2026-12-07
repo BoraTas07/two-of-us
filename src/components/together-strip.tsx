@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Icon, type IconName } from "./icons";
 import { distanceMeters, locationOf } from "@/lib/location";
 import { unseenMoments } from "@/lib/moments";
-import { deedsForDay } from "@/lib/moods";
 import { songsForDay } from "@/lib/songs";
 import { todayQuestion } from "@/lib/questions";
 import { openCount } from "@/lib/shopping";
@@ -24,8 +23,7 @@ type Item = { href: string; icon: IconName; emoji?: string; title: string; sub: 
  * sekmesindeki ilgili bölüm açılır.
  */
 export default async function TogetherStrip({ me, partner, today }: { me: Profile; partner: Profile; today: string }) {
-  const [deeds, songs, unseen, myLoc, partnerLoc, question, shop] = await Promise.all([
-    deedsForDay(today),
+  const [songs, unseen, myLoc, partnerLoc, question, shop] = await Promise.all([
     songsForDay(today),
     unseenMoments(me.id),
     locationOf(me.id),
@@ -35,8 +33,6 @@ export default async function TogetherStrip({ me, partner, today }: { me: Profil
   ]);
   const iAnswered = question.answers.some((a) => a.profile_id === me.id);
   const theyAnswered = question.answers.some((a) => a.profile_id === partner.id);
-  const forMe = deeds.filter((d) => d.from_id === partner.id).length;
-  const byMe = deeds.filter((d) => d.from_id === me.id).length;
   const theirSong = songs.find((s) => s.profile_id === partner.id);
   const mySong = songs.find((s) => s.profile_id === me.id);
 
@@ -55,13 +51,6 @@ export default async function TogetherStrip({ me, partner, today }: { me: Profil
       sub: unseen.count > 0 ? `${unseen.count} yeni` : "Paylaş",
       hot: unseen.count > 0,
       badge: unseen.count,
-    },
-    {
-      href: "/biz#icin",
-      icon: "gift",
-      title: "Onun için",
-      sub: forMe > 0 ? `${partner.name}: ${forMe}` : byMe > 0 ? `Sen: ${byMe}` : "Ne yaptın?",
-      hot: forMe > 0,
     },
     {
       href: "/biz#sarki",

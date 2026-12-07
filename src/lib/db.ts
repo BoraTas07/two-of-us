@@ -439,6 +439,11 @@ create table if not exists events (
   created_at timestamptz not null default now(),
   archived boolean not null default false
 );
+-- "Vibe": günün kutusunu tamamen renk/desenle kaplayan gün (ör. sevgili date'i)
+alter table events add column if not exists vibe_color text;
+alter table events add column if not exists vibe_pattern text;
+alter table events drop constraint if exists events_kind_check;
+alter table events add constraint events_kind_check check (kind in ('etkinlik', 'calisma', 'vibe'));
 `;
 
 /**
@@ -446,7 +451,7 @@ create table if not exists events (
  * HİÇ şema komutu (ALTER TABLE vb.) çalışmaz. ALTER TABLE tabloyu tamamen kilitler; her açılışta
  * çalıştırmak, yarım kalmış bir bağlantı kilit tutarken bütün uygulamayı kilitleyebiliyordu.
  */
-const SCHEMA_VERSION = "19";
+const SCHEMA_VERSION = "20";
 
 /** Bir işlemin (transaction) asla sonsuza dek beklememesi için sınırlar */
 export async function txGuard(tx: { unsafe: postgres.Sql["unsafe"] }, statementSec = 15) {

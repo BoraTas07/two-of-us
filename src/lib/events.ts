@@ -1,7 +1,7 @@
 import "server-only";
 import { ensureSchema, sql } from "./db";
 import { notifyLater } from "./game";
-import { expand, timeText, type CalEvent, type EventKind, type Repeat } from "./events-core";
+import { expand, timeText, VIBE_COLORS, VIBE_PATTERNS, type CalEvent, type EventKind, type Repeat } from "./events-core";
 import { sendPush, markSent } from "./push";
 import { storeNotification } from "./notifications";
 import { addDays, formatShort } from "./time";
@@ -14,7 +14,7 @@ export async function allEvents(): Promise<CalEvent[]> {
   await ensureSchema();
   return sql<CalEvent[]>`
     select id, title, kind, person_id, start_date, end_date, all_day, start_time, end_time, repeat, repeat_days,
-      repeat_until, notes, remind, created_by
+      repeat_until, notes, remind, created_by, vibe_color, vibe_pattern
     from events where not archived order by start_date, id`;
 }
 
@@ -33,13 +33,17 @@ export type EventInput = {
   repeat_until: string;
   notes: string;
   remind: number | null;
+  vibe_color: string | null;
+  vibe_pattern: string | null;
 };
 
 export async function saveEvent(me: Profile, partner: Profile, v: EventInput): Promise<string | null> {
   await ensureSchema();
   const title = v.title.trim().slice(0, 80);
   if (!title) return "Bir başlık yaz.";
-  if (!["etkinlik", "calisma"].includes(v.kind)) return "Tür seç.";
+  if (!["etkinlik", "calisma", "vibe"].includes(v.kind)) return "Tür seç.";
+  const vColor = v.kind === "vibe" ? (VIBE_COLORS.some((c) => c.key === v.vibe_color) ? v.vibe_color : "sevgililer") : null;
+  const vPattern = v.kind === "vibe" ? (VIBE_PATTERNS.some((p) => p.key === v.vibe_pattern) ? v.vibe_pattern : "duz") : null;
   if (!DATE.test(v.start_date)) return "Başlangıç tarihi seç.";
   const end = DATE.test(v.end_date) && v.end_date >= v.start_date ? v.end_date : v.start_date;
   const allDay = !!v.all_day;
@@ -59,19 +63,19 @@ export async function saveEvent(me: Profile, partner: Profile, v: EventInput): P
     const [row] = await sql`
       update events set title = ${title}, kind = ${v.kind}, person_id = ${person}, start_date = ${v.start_date}, end_date = ${end},
         all_day = ${allDay}, start_time = ${st}, end_time = ${et}, repeat = ${v.repeat}, repeat_days = ${days}::int[],
-        repeat_until = ${until}, notes = ${notes}, remind = ${remind}
+        repeat_until = ${until}, notes = ${notes}, remind = ${remind}, vibe_color = ${vColor}, vibe_pattern = ${vPattern}
       where id = ${v.id} and not archived returning id`;
     if (!row) return "Etkinlik bulunamadı.";
     return null;
   }
   await sql`
     insert into events (title, kind, person_id, start_date, end_date, all_day, start_time, end_time, repeat, repeat_days,
-      repeat_until, notes, remind, created_by)
+      repeat_until, notes, remind, created_by, vibe_color, vibe_pattern)
     values (${title}, ${v.kind}, ${person}, ${v.start_date}, ${end}, ${allDay}, ${st}, ${et}, ${v.repeat}, ${days}::int[],
-      ${until}, ${notes}, ${remind}, ${me.id})`;
+      ${until}, ${notes}, ${remind}, ${me.id}, ${vColor}, ${vPattern})`;
   const when = `${formatShort(v.start_date)}${end !== v.start_date ? ` – ${formatShort(end)}` : ""}${st ? ` · ${st}` : ""}`;
   notifyLater(partner.id, {
-    title: `📅 ${me.name} takvime ${v.kind === "calisma" ? "çalışma saati" : "etkinlik"} ekledi`,
+    title: v.kind === "vibe" ? `💗 ${me.name} takvime bir vibe ekledi` : `📅 ${me.name} takvime ${v.kind === "calisma" ? "çalışma saati" : "etkinlik"} ekledi`,
     body: `${title} · ${when}${v.repeat !== "none" ? " · tekrarlı" : ""}`,
     url: `/takvim?gun=${v.start_date}`,
     tag: "calendar",

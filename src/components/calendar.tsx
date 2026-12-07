@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { deleteEventAction, saveEventAction } from "@/app/actions";
-import { expand, shortTime, timeText, type CalEvent, type EventKind, type Repeat } from "@/lib/events-core";
+import { expand, shortTime, timeText, vibeBackground, VIBE_COLORS, VIBE_PATTERNS, type CalEvent, type EventKind, type Repeat } from "@/lib/events-core";
 import { addDays, formatLong, MONTHS, weekday, WEEKDAYS_SHORT } from "@/lib/time";
 import { Portal } from "./photo";
 
@@ -77,42 +77,52 @@ export default function Calendar({
             </div>
           ))}
           {cells.map((d) => {
-            const list = occ.get(d) ?? [];
+            const all = occ.get(d) ?? [];
+            const vibe = all.find((o) => o.ev.kind === "vibe")?.ev;
+            const list = all.filter((o) => o.ev.kind !== "vibe");
             const inMonth = d.slice(0, 7) === month;
             const sel = d === day;
             return (
               <button
                 key={d}
                 onClick={() => setDay(d)}
-                className={`flex min-h-[74px] flex-col items-stretch border-r border-b border-line/70 p-0.5 text-left ${sel ? "bg-brand-soft" : ""} ${inMonth ? "" : "opacity-40"}`}
-                aria-label={`${formatLong(d)}${list.length ? `, ${list.length} etkinlik` : ""}`}
+                className={`relative flex min-h-[78px] flex-col items-stretch border-r border-b border-line/70 p-0.5 text-left ${sel && !vibe ? "bg-brand-soft" : ""} ${inMonth ? "" : "opacity-40"} ${sel ? "z-[1] ring-2 ring-brand ring-inset" : ""}`}
+                style={vibe ? { background: vibeBackground(vibe), color: "#fff" } : undefined}
+                aria-label={`${formatLong(d)}${vibe ? `, ${vibe.title}` : ""}${list.length ? `, ${list.length} etkinlik` : ""}`}
                 aria-pressed={sel}
               >
                 <span
-                  className={`mx-auto mb-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold ${
-                    d === today ? "bg-brand text-on-brand" : ""
+                  className={`mx-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold ${
+                    d === today ? (vibe ? "bg-white text-ink" : "bg-brand text-on-brand") : ""
                   }`}
                 >
                   {Number(d.slice(8))}
                 </span>
-                {list.slice(0, 3).map(({ ev, first }) => {
-                  const c = colorOf(ev);
-                  return (
-                    <span
-                      key={ev.id}
-                      className="mb-[2px] block truncate rounded-[4px] px-1 text-[9.5px] leading-[14px]"
-                      style={
-                        ev.kind === "calisma"
-                          ? { color: c.bg, boxShadow: `inset 2px 0 0 ${c.bg}`, background: c.soft }
-                          : { background: c.bg, color: "#fff" }
-                      }
-                    >
-                      {first && !ev.all_day && ev.start_time ? `${shortTime(ev.start_time)} ` : ""}
-                      {ev.title}
-                    </span>
-                  );
-                })}
-                {list.length > 3 && <span className="text-[9.5px] leading-3 text-muted">+{list.length - 3}</span>}
+                {vibe && (
+                  <span className="mx-0.5 block truncate text-center text-[9.5px] leading-3 font-semibold drop-shadow-[0_1px_1px_rgb(0_0_0/0.35)]">
+                    {vibe.title}
+                  </span>
+                )}
+                <span className="mt-auto flex flex-col">
+                  {list.slice(0, vibe ? 2 : 3).map(({ ev, first }) => {
+                    const c = colorOf(ev);
+                    return (
+                      <span
+                        key={ev.id}
+                        className="mb-[2px] block truncate rounded-[4px] px-1 text-[9.5px] leading-[14px]"
+                        style={
+                          ev.kind === "calisma"
+                            ? { color: c.bg, boxShadow: `inset 2px 0 0 ${c.bg}`, background: vibe ? "rgb(255 255 255 / .9)" : c.soft }
+                            : { background: c.bg, color: "#fff", boxShadow: vibe ? "0 0 0 1px rgb(255 255 255 / .7)" : undefined }
+                        }
+                      >
+                        {first && !ev.all_day && ev.start_time ? `${shortTime(ev.start_time)} ` : ""}
+                        {ev.title}
+                      </span>
+                    );
+                  })}
+                  {list.length > (vibe ? 2 : 3) && <span className="text-[9.5px] leading-3 opacity-80">+{list.length - (vibe ? 2 : 3)}</span>}
+                </span>
               </button>
             );
           })}
@@ -145,7 +155,7 @@ export default function Calendar({
         <h2 className="text-lg">{formatLong(day)}</h2>
         <button
           className="btn bg-brand px-3 py-1.5 text-sm text-on-brand"
-          onClick={() => setEditing({ start_date: day, end_date: day, all_day: true, kind: "etkinlik", repeat: "none", repeat_days: [], person_id: null })}
+          onClick={() => setEditing({ start_date: day, end_date: day, all_day: true, kind: "etkinlik", repeat: "none", repeat_days: [], person_id: null, vibe_color: null, vibe_pattern: null })}
         >
           + Ekle
         </button>
@@ -157,14 +167,19 @@ export default function Calendar({
           const p = who(ev);
           return (
             <button key={ev.id} className="card flex w-full items-center gap-3 p-3 text-left" onClick={() => setEditing(ev)}>
-              <span className="w-1 self-stretch rounded-full" style={{ background: c.bg }} />
+              {ev.kind === "vibe" ? (
+                <span className="h-10 w-10 shrink-0 self-center rounded-xl" style={{ background: vibeBackground(ev) }} />
+              ) : (
+                <span className="w-1 self-stretch rounded-full" style={{ background: c.bg }} />
+              )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{ev.title}</span>
                 <span className="block text-xs text-muted">
                   {timeText(ev)}
-                  {ev.kind === "calisma" ? " · çalışma" : ""}
+                  {ev.kind === "calisma" ? " · çalışma" : ev.kind === "vibe" ? " · vibe" : ""}
                   {ev.repeat !== "none" ? " · tekrarlı" : ""}
-                  {ev.end_date !== ev.start_date && ev.repeat === "none" ? ` · ${formatLong(ev.start_date).split(" ").slice(0, 2).join(" ")} – ${formatLong(ev.end_date).split(" ").slice(0, 2).join(" ")}` : ""}
+                  {ev.end_date !== ev.start_date && ev.kind !== "vibe" ? ` · bitiş ${formatLong(ev.end_date).split(" ").slice(0, 2).join(" ")}` : ""}
+                  {ev.kind === "vibe" && ev.end_date !== ev.start_date && ev.repeat === "none" ? ` · ${formatLong(ev.start_date).split(" ").slice(0, 2).join(" ")} – ${formatLong(ev.end_date).split(" ").slice(0, 2).join(" ")}` : ""}
                   {ev.remind ? " · ⏰" : ""}
                 </span>
                 {ev.notes && <span className="mt-0.5 block truncate text-xs text-muted">{ev.notes}</span>}
@@ -197,6 +212,8 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
     repeat_until: ev.repeat_until ?? "",
     notes: ev.notes ?? "",
     remind: ev.remind ?? null,
+    vibe_color: ev.vibe_color ?? "sevgililer",
+    vibe_pattern: ev.vibe_pattern ?? "kalp",
   });
   const [busy, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -226,7 +243,7 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xl">{ev.id ? "Düzenle" : v.kind === "calisma" ? "Çalışma saati ekle" : "Etkinlik ekle"}</h2>
+            <h2 className="text-xl">{ev.id ? "Düzenle" : v.kind === "calisma" ? "Çalışma saati ekle" : v.kind === "vibe" ? "Vibe ekle" : "Etkinlik ekle"}</h2>
             <button onClick={onClose} className="rounded-full p-1 text-muted" aria-label="Kapat">
               ✕
             </button>
@@ -242,8 +259,62 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
               >
                 Çalışma
               </button>
+              <button
+                className={seg(v.kind === "vibe")}
+                onClick={() => setV((s) => ({ ...s, kind: "vibe", who: "both", repeat: s.kind === "calisma" ? "none" : s.repeat, title: s.kind === "calisma" && s.title === "İş" ? "" : s.title }))}
+              >
+                Vibe
+              </button>
             </div>
-            <input className="input" value={v.title} onChange={(e) => set("title", e.target.value)} placeholder={v.kind === "calisma" ? "Örn: İş, Vardiya, Ders" : "Örn: Doktor, Yemek, Konser"} maxLength={80} aria-label="Başlık" />
+            {v.kind === "vibe" && (
+              <div className="space-y-2 rounded-2xl bg-surface p-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-14 w-14 shrink-0 items-end justify-center rounded-xl pb-1 text-[10px] font-semibold text-white"
+                    style={{ background: vibeBackground(v) }}
+                  >
+                    {v.title.slice(0, 8)}
+                  </span>
+                  <p className="text-xs text-muted">Seçtiğin renk ve desen takvimde bu günlerin kutusunu tamamen kaplar; diğer etkinlikler kutunun altında görünür.</p>
+                </div>
+                <div className="text-xs font-semibold text-muted">Renk (temalardan)</div>
+                <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Renk">
+                  {VIBE_COLORS.map((c) => (
+                    <button
+                      key={c.key}
+                      role="radio"
+                      aria-checked={v.vibe_color === c.key}
+                      aria-label={c.name}
+                      title={c.name}
+                      onClick={() => set("vibe_color", c.key)}
+                      className={`flex flex-col items-center gap-0.5 rounded-xl py-1 text-[9.5px] leading-tight text-muted ${v.vibe_color === c.key ? "bg-bg font-semibold text-ink" : ""}`}
+                    >
+                      <span
+                        className={`h-7 w-7 rounded-full ${v.vibe_color === c.key ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`}
+                        style={{ background: c.color }}
+                      />
+                      <span className="max-w-full truncate px-0.5">{c.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="text-xs font-semibold text-muted">Desen (temaların motifleri)</div>
+                <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Desen">
+                  {VIBE_PATTERNS.map((p) => (
+                    <button
+                      key={p.key}
+                      role="radio"
+                      aria-checked={v.vibe_pattern === p.key}
+                      onClick={() => set("vibe_pattern", p.key)}
+                      className={`flex h-12 items-end justify-center rounded-xl pb-1 text-[10.5px] font-semibold text-white ${v.vibe_pattern === p.key ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`}
+                      style={{ background: vibeBackground({ vibe_color: v.vibe_color, vibe_pattern: p.key }) }}
+                    >
+                      <span className="drop-shadow-[0_1px_1px_rgb(0_0_0/0.4)]">{p.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <input className="input" value={v.title} onChange={(e) => set("title", e.target.value)} placeholder={v.kind === "calisma" ? "Örn: İş, Vardiya, Ders" : v.kind === "vibe" ? "Örn: Sevgili date'i 💕, Hafta sonu kaçamağı" : "Örn: Doktor, Yemek, Konser"} maxLength={80} aria-label="Başlık" />
             <div className="flex gap-1 rounded-2xl bg-line/60 p-1">
               {(
                 [
@@ -263,7 +334,7 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
                 <input type="date" className="input mt-1 px-2 py-2 text-sm" value={v.start_date} onChange={(e) => setV((s) => ({ ...s, start_date: e.target.value, end_date: s.end_date < e.target.value ? e.target.value : s.end_date }))} />
               </label>
               <label className="text-xs font-semibold text-muted">
-                Bitiş
+                {v.kind === "vibe" ? "Bitiş (bu güne kadar boyanır)" : "Bitiş"}
                 <input type="date" className="input mt-1 px-2 py-2 text-sm" value={v.end_date} min={v.start_date} onChange={(e) => set("end_date", e.target.value)} />
               </label>
             </div>

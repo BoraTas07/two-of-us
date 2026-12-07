@@ -10,13 +10,11 @@ import { colorOf } from "@/lib/types";
 import { loadState, personSummary } from "@/lib/views";
 import { Avatar, Flame, ProgressBar, SectionTitle } from "@/components/ui";
 import GoalEditor from "@/components/goal-editor";
-import DeedCard from "@/components/deed-card";
 import SongCard from "@/components/song-card";
 import { QuestionCard } from "@/components/question-card";
 import { todayQuestion } from "@/lib/questions";
 import { openCount } from "@/lib/shopping";
 import { listDreams } from "@/lib/dreams";
-import { deedsForDay } from "@/lib/moods";
 import { songsForDay } from "@/lib/songs";
 import { unseenMoments } from "@/lib/moments";
 import { distanceMeters, locationOf, sharingOf } from "@/lib/location";
@@ -45,8 +43,7 @@ export default async function UsPage() {
   const [{ n: goalsDone }] = await sql<{ n: number }[]>`select count(*)::int as n from goal_weeks`;
   const badgeRows = await sql<{ profile_id: number; badge_id: string; earned_at: Date }[]>`
     select profile_id, badge_id, earned_at from profile_badges`;
-  const [deeds, songs, unseenM, mySharing, myLoc, partnerLoc, question, shopCount, dreams] = await Promise.all([
-    deedsForDay(today),
+  const [songs, unseenM, mySharing, myLoc, partnerLoc, question, shopCount, dreams] = await Promise.all([
     songsForDay(today),
     unseenMoments(me.id),
     sharingOf(me.id),
@@ -91,11 +88,6 @@ export default async function UsPage() {
           me={{ id: me.id, name: me.name, emoji: me.emoji }}
           partner={{ id: partner.id, name: partner.name, emoji: partner.emoji }}
         />
-      </section>
-
-      <section id="icin" className="scroll-mt-24">
-        <SectionTitle>💝 Birbiriniz için</SectionTitle>
-        <DeedCard meId={me.id} deeds={deeds} partner={{ name: partner.name, emoji: partner.emoji }} />
       </section>
 
       <section id="sarki" className="scroll-mt-24">
