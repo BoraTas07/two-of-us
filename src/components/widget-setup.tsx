@@ -68,9 +68,10 @@ function AndroidSteps({ dataUrl }: { dataUrl: string }) {
   return (
     <ol className="space-y-2.5 text-sm font-semibold">
       <Step n={1}>
-        Widget uygulamasını indir.
-        <a href="/two-of-us-widget.apk" download className="btn mt-2 w-full bg-brand text-on-brand">
-          ⬇️ Widget uygulamasını indir (APK)
+        Two Of Us Android uygulamasını indir. Uygulama ve ana ekran widget&apos;ı birlikte gelir; eski widget
+        uygulaman varsa onun üstüne güncellenir.
+        <a href="/two-of-us.apk" download className="btn mt-2 w-full bg-brand text-on-brand">
+          ⬇️ Two Of Us uygulamasını indir (APK)
         </a>
       </Step>
       <Step n={2}>
@@ -83,7 +84,7 @@ function AndroidSteps({ dataUrl }: { dataUrl: string }) {
           🔗 Android widget&apos;ını bağla
         </a>
         <span className="mt-1.5 block text-xs text-muted">
-          Buton çalışmazsa: bağlantıyı kopyala, widget uygulamasını aç ve &quot;Panodan yapıştır&quot;a bas.
+          Buton çalışmazsa: bağlantıyı kopyala, widget&apos;ı ana ekrana ekle, üstüne dokun ve &quot;Panodan yapıştır&quot;a bas.
         </span>
         <div className="mt-2">
           <CopyButton text={dataUrl} label="Bağlantıyı kopyala" done="✓ Kopyalandı" />

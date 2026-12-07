@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.twoofus.widget",
+      "sha256_cert_fingerprints": ["55:35:22:73:2D:49:73:D7:11:E8:E2:1A:91:B2:7C:69:5F:A2:AC:0B:6A:A1:32:94:BF:D0:9B:68:6A:CD:9B:C7"]
+    }
+  }
+]
