@@ -9,8 +9,46 @@ export function Portal({ children }: { children: React.ReactNode }) {
   return typeof document === "undefined" ? null : createPortal(children, document.body);
 }
 
-/** Fotoğrafı telefonda küçültür (en uzun kenar 1280px, JPEG) — yükleme hızlı, veritabanı küçük kalır */
-export async function compress(file: File): Promise<Blob> {
+const MAX_SIDE = 1280;
+const LIMIT = 1.5 * 1024 * 1024;
+
+function isHeic(file: File) {
+  return /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+}
+
+async function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  for (const q of [0.8, 0.65, 0.5, 0.4]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (blob && blob.size < LIMIT) return blob;
+  }
+  throw new Error("Fotoğraf çok büyük");
+}
+
+/** 1) Tarayıcı fotoğrafı doğrudan küçük boyutta açar (bellek dostu, yan dönmüş fotoğrafı düzeltir) */
+async function viaBitmap(file: File): Promise<HTMLCanvasElement> {
+  const probe = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, MAX_SIDE / Math.max(probe.width, probe.height));
+  const w = Math.max(1, Math.round(probe.width * scale));
+  const h = Math.max(1, Math.round(probe.height * scale));
+  let bmp = probe;
+  if (scale < 1) {
+    try {
+      bmp = await createImageBitmap(file, { imageOrientation: "from-image", resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
+      probe.close();
+    } catch {
+      bmp = probe;
+    }
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return canvas;
+}
+
+/** 2) Eski yöntem: <img> ile aç */
+async function viaImage(file: File): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -19,19 +57,34 @@ export async function compress(file: File): Promise<Blob> {
       i.onerror = () => reject(new Error("Fotoğraf açılamadı"));
       i.src = url;
     });
-    const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    for (const q of [0.75, 0.6, 0.45]) {
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
-      if (blob && blob.size < 1.5 * 1024 * 1024) return blob;
-    }
-    throw new Error("Fotoğraf çok büyük");
+    return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Fotoğrafı telefonda küçültür (en uzun kenar 1280px, JPEG): yükleme hızlı, veritabanı küçük kalır */
+export async function compress(file: File): Promise<Blob> {
+  const attempts = [viaBitmap, viaImage];
+  for (const attempt of attempts) {
+    try {
+      return await toJpeg(await attempt(file));
+    } catch {
+      // sıradaki yöntemi dene
+    }
+  }
+  // 3) Açılamadıysa ama zaten küçük ve desteklenen bir dosyaysa olduğu gibi gönder
+  if (["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size < LIMIT) return file;
+  if (isHeic(file))
+    throw new Error(
+      "Bu fotoğraf HEIC biçiminde ve tarayıcı açamıyor. Kamera ayarlarında \"Yüksek verimli fotoğraf\"ı kapatabilir ya da fotoğrafın ekran görüntüsünü paylaşabilirsin.",
+    );
+  throw new Error("Fotoğraf açılamadı. Başka bir fotoğraf dene ya da ekran görüntüsünü paylaş.");
 }
 
 function Modal({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
@@ -92,7 +145,7 @@ export function PhotoSheet({
     setErr(null);
     const fd = new FormData();
     fd.append("completionId", String(completionId));
-    fd.append("photo", new File([blob], "kanit.jpg", { type: "image/jpeg" }));
+    fd.append("photo", new File([blob], "kanit.jpg", { type: blob.type || "image/jpeg" }));
     try {
       const res = await fetch("/api/foto", { method: "POST", body: fd });
       const r = (await res.json().catch(() => ({}))) as { error?: string };

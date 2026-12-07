@@ -45,7 +45,7 @@ export function MomentComposer({ partnerName }: { partnerName: string }) {
     setErr(null);
     const fd = new FormData();
     fd.append("text", text);
-    if (blob) fd.append("photo", new File([blob], "an.jpg", { type: "image/jpeg" }));
+    if (blob) fd.append("photo", new File([blob], "an.jpg", { type: blob.type || "image/jpeg" }));
     try {
       const res = await fetch("/api/sensiz", { method: "POST", body: fd });
       const r = (await res.json().catch(() => ({}))) as { error?: string };

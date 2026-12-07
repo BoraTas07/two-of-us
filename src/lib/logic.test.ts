@@ -189,3 +189,21 @@ describe("Otomatik tema", () => {
     expect(autoTheme("2023-07-08", ctx).key).toBe("yaz");
   });
 });
+
+import { expand, type CalEvent } from "./events-core";
+describe("Takvim tekrarları", () => {
+  const base: CalEvent = { id: 1, title: "x", kind: "etkinlik", person_id: null, start_date: "2026-12-07", end_date: "2026-12-07", all_day: true, start_time: null, end_time: null, repeat: "none", repeat_days: [], repeat_until: null, notes: "", remind: null, created_by: 1 };
+  it("tek gün, çok gün, haftalık, aylık, yıllık", () => {
+    const days = (ev: Partial<CalEvent>, from = "2026-12-01", to = "2026-12-31") => [...expand([{ ...base, ...ev }], from, to).keys()].sort();
+    expect(days({})).toEqual(["2026-12-07"]);
+    expect(days({ end_date: "2026-12-09" })).toEqual(["2026-12-07", "2026-12-08", "2026-12-09"]);
+    // Ay başından önce başlayıp ayın içine taşan
+    expect(days({ start_date: "2026-11-30", end_date: "2026-12-02" })).toEqual(["2026-12-01", "2026-12-02"]);
+    // Pzt–Cum iş, 15'ine kadar
+    expect(days({ kind: "calisma", repeat: "weekly", repeat_days: [0, 1, 2, 3, 4], repeat_until: "2026-12-15" })).toEqual([
+      "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15",
+    ]);
+    expect(days({ start_date: "2026-10-31", end_date: "2026-10-31", repeat: "monthly" }, "2026-11-01", "2026-11-30")).toEqual(["2026-11-30"]);
+    expect(days({ start_date: "1999-04-12", end_date: "1999-04-12", repeat: "yearly" }, "2027-04-01", "2027-04-30")).toEqual(["2027-04-12"]);
+  });
+});

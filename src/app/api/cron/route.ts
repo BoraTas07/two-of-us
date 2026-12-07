@@ -1,10 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
+import { sendEventReminders } from "@/lib/events";
 import { allProfiles, signAction } from "@/lib/auth";
 import { activeTasks, applyPenalties, completionFor, loadSubtasks, evaluateStreaks, indexCompletions, loadCompletions, relevantTo } from "@/lib/game";
 import { setConfig } from "@/lib/db";
 import { purgeOldPhotos } from "@/lib/photos";
 import { purgeOldNotifications } from "@/lib/notifications";
-import { moodAskTime, moodsForDay } from "@/lib/moods";
 import { cronKey, markSent, sendPush } from "@/lib/push";
 import { isDueOn } from "@/lib/recurrence";
 import { addDays, nowHM, todayStr } from "@/lib/time";
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
   const idx = indexCompletions(await loadCompletions(addDays(today, -1)), tasks);
   const sent: string[] = [];
   const withSubs = new Set((await loadSubtasks()).map((x) => x.task_id));
-  const moodDone = new Set((await moodsForDay(today)).map((m) => m.profile_id));
+  sent.push(...(await sendEventReminders(today, hm, profiles)));
 
   for (const p of profiles) {
     // Bugün yapılacaklar + tarihi geçmiş ya da tarihsiz, henüz bitmemiş tek seferlik görevler
@@ -76,17 +76,6 @@ export async function GET(req: Request) {
         });
         sent.push(`hatırlatma ${p.name}: ${t.title}`);
       }
-    }
-
-    // Günün rastgele saatinde "Şu an nasıl hissediyorsun?" (bugün henüz cevaplamadıysa)
-    if (hm >= moodAskTime(p.id, today) && !moodDone.has(p.id) && (await markSent(`mood:${today}:${p.id}`))) {
-      await sendPush(p.id, {
-        title: "💭 Şu an nasıl hissediyorsun?",
-        body: "Bir dokunuşla seç; partnerin de görsün.",
-        url: "/biz#his",
-        tag: "mood-ask",
-      });
-      sent.push(`ruh hali ${p.name}`);
     }
 
     // Sabah özeti

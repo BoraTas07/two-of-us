@@ -10,8 +10,6 @@ import { balanceOf } from "@/lib/shop";
 import BottomNav from "@/components/bottom-nav";
 import AutoRefresh from "@/components/auto-refresh";
 import Celebration from "@/components/celebration";
-import EmojiInbox from "@/components/emoji-inbox";
-import { unseenEmojis } from "@/lib/emoji-server";
 import { unreadCount } from "@/lib/notifications";
 import { sharingOf } from "@/lib/location";
 import LocationTracker from "@/components/location-tracker";
@@ -21,11 +19,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Geçmiş günleri seriye işle (zamanlayıcı çalışmasa bile seri doğru kalır)
   await evaluateStreaks();
   await applyPenalties();
-  const { me, partner } = await requireUser();
+  const { me } = await requireUser();
   const state = await loadState();
   const s = await personSummary(me, state, await xpTotals());
   const balance = await balanceOf(me.id);
-  const unseen = await unseenEmojis(me.id);
   const unread = await unreadCount(me.id);
   const sharingLocation = await sharingOf(me.id);
   const theme = await currentTheme();
@@ -78,11 +75,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AutoRefresh />
       <Celebration />
       <LocationTracker sharing={sharingLocation} />
-      <EmojiInbox
-        unseen={unseen.map((m) => ({ id: m.id, emoji: m.emoji }))}
-        partnerName={partner.name}
-        partnerEmoji={partner.emoji}
-      />
     </div>
   );
 }

@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { Icon, type IconName } from "./icons";
-import { recentEmojis } from "@/lib/emoji-server";
 import { distanceMeters, locationOf } from "@/lib/location";
 import { unseenMoments } from "@/lib/moments";
-import { MOOD_BY_KEY } from "@/lib/mood-options";
-import { deedsForDay, moodsForDay } from "@/lib/moods";
+import { deedsForDay } from "@/lib/moods";
 import { songsForDay } from "@/lib/songs";
 import { todayQuestion } from "@/lib/questions";
 import { openCount } from "@/lib/shopping";
@@ -26,12 +24,10 @@ type Item = { href: string; icon: IconName; emoji?: string; title: string; sub: 
  * sekmesindeki ilgili bölüm açılır.
  */
 export default async function TogetherStrip({ me, partner, today }: { me: Profile; partner: Profile; today: string }) {
-  const [moods, deeds, songs, unseen, emojis, myLoc, partnerLoc, question, shop] = await Promise.all([
-    moodsForDay(today),
+  const [deeds, songs, unseen, myLoc, partnerLoc, question, shop] = await Promise.all([
     deedsForDay(today),
     songsForDay(today),
     unseenMoments(me.id),
-    recentEmojis(10),
     locationOf(me.id),
     locationOf(partner.id),
     todayQuestion(),
@@ -39,27 +35,12 @@ export default async function TogetherStrip({ me, partner, today }: { me: Profil
   ]);
   const iAnswered = question.answers.some((a) => a.profile_id === me.id);
   const theyAnswered = question.answers.some((a) => a.profile_id === partner.id);
-  const theirMood = moods.find((m) => m.profile_id === partner.id);
-  const myMood = moods.find((m) => m.profile_id === me.id);
   const forMe = deeds.filter((d) => d.from_id === partner.id).length;
   const byMe = deeds.filter((d) => d.from_id === me.id).length;
   const theirSong = songs.find((s) => s.profile_id === partner.id);
   const mySong = songs.find((s) => s.profile_id === me.id);
-  const lastEmoji = emojis.find((e) => e.from_id === partner.id);
 
   const items: Item[] = [
-    {
-      href: "/biz#his",
-      icon: "smile",
-      emoji: theirMood ? MOOD_BY_KEY[theirMood.mood]?.emoji : undefined,
-      title: theirMood ? partner.name : "Nasıl hissediyor?",
-      sub: theirMood
-        ? MOOD_BY_KEY[theirMood.mood]?.label ?? ""
-        : myMood
-          ? "Henüz paylaşmadı"
-          : "Sen de paylaş",
-      hot: !myMood,
-    },
     {
       href: "/biz#soru",
       icon: "question",
@@ -88,13 +69,6 @@ export default async function TogetherStrip({ me, partner, today }: { me: Profil
       title: "Şarkı",
       sub: theirSong ? theirSong.title : mySong ? "Paylaştın" : "Paylaş",
       hot: !!theirSong && !theirSong.reaction,
-    },
-    {
-      href: "/biz#emoji",
-      icon: "emoji",
-      emoji: lastEmoji?.emoji,
-      title: "Emoji",
-      sub: lastEmoji ? `${partner.name} gönderdi` : "Gönder",
     },
     {
       href: "/liste",

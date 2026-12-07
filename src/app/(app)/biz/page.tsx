@@ -10,18 +10,15 @@ import { colorOf } from "@/lib/types";
 import { loadState, personSummary } from "@/lib/views";
 import { Avatar, Flame, ProgressBar, SectionTitle } from "@/components/ui";
 import GoalEditor from "@/components/goal-editor";
-import MoodCard from "@/components/mood-card";
 import DeedCard from "@/components/deed-card";
 import SongCard from "@/components/song-card";
-import EmojiBar from "@/components/emoji-bar";
 import { QuestionCard } from "@/components/question-card";
 import { todayQuestion } from "@/lib/questions";
 import { openCount } from "@/lib/shopping";
 import { listDreams } from "@/lib/dreams";
-import { deedsForDay, moodsForDay } from "@/lib/moods";
+import { deedsForDay } from "@/lib/moods";
 import { songsForDay } from "@/lib/songs";
 import { unseenMoments } from "@/lib/moments";
-import { recentEmojis } from "@/lib/emoji-server";
 import { distanceMeters, locationOf, sharingOf } from "@/lib/location";
 
 function locAgo(iso: string) {
@@ -48,12 +45,10 @@ export default async function UsPage() {
   const [{ n: goalsDone }] = await sql<{ n: number }[]>`select count(*)::int as n from goal_weeks`;
   const badgeRows = await sql<{ profile_id: number; badge_id: string; earned_at: Date }[]>`
     select profile_id, badge_id, earned_at from profile_badges`;
-  const [moods, deeds, songs, unseenM, recent, mySharing, myLoc, partnerLoc, question, shopCount, dreams] = await Promise.all([
-    moodsForDay(today),
+  const [deeds, songs, unseenM, mySharing, myLoc, partnerLoc, question, shopCount, dreams] = await Promise.all([
     deedsForDay(today),
     songsForDay(today),
     unseenMoments(me.id),
-    recentEmojis(6),
     sharingOf(me.id),
     locationOf(me.id),
     locationOf(partner.id),
@@ -72,7 +67,7 @@ export default async function UsPage() {
         {[
           { href: "/liste", icon: "cart", label: "Alışveriş", sub: shopCount ? `${shopCount} ürün` : "Liste boş" },
           { href: "/hayaller", icon: "star", label: "Hayaller", sub: `${openDreams} sırada` },
-          { href: "/takvim", icon: "calendar", label: "Anılar", sub: "Takvim" },
+          { href: "/anilar", icon: "calendar", label: "Anılar", sub: "Günler" },
           { href: "/sorular", icon: "question", label: "Sorular", sub: "Arşiv & ekle" },
           { href: "/sensiz", icon: "mail", label: "Sensiz", sub: unseenM.count ? `${unseenM.count} yeni` : "Paylaş" },
           { href: "/istatistik", icon: "chart", label: "İstatistik", sub: "30 gün" },
@@ -86,15 +81,6 @@ export default async function UsPage() {
           </Link>
         ))}
       </nav>
-
-      <section id="his" className="mt-3 scroll-mt-24">
-        <SectionTitle>💭 Nasıl hissediyorsunuz?</SectionTitle>
-        <MoodCard
-          mine={moods.find((x) => x.profile_id === me.id) ?? null}
-          theirs={moods.find((x) => x.profile_id === partner.id) ?? null}
-          partner={{ name: partner.name, emoji: partner.emoji }}
-        />
-      </section>
 
       <section id="soru" className="scroll-mt-24">
         <SectionTitle right={<Link href="/sorular" className="text-sm font-extrabold text-brand">Arşiv</Link>}>
@@ -123,11 +109,10 @@ export default async function UsPage() {
         />
       </section>
 
-      <section id="emoji" className="scroll-mt-24">
-        <SectionTitle>😘 Emoji · 📍 Konum</SectionTitle>
-        <div className="card p-4">
-          <EmojiBar meId={me.id} partnerName={partner.name} recent={recent} />
-          <Link href="/konum" className="mt-3 flex items-center gap-2 rounded-xl bg-bg px-3 py-2.5 text-sm font-semibold">
+      <section id="konum" className="scroll-mt-24">
+        <SectionTitle>📍 Konum</SectionTitle>
+        <div className="card p-3">
+          <Link href="/konum" className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2.5 text-sm font-semibold">
             <span className="text-lg">📍</span>
             <span className="min-w-0 flex-1 truncate">
               {partnerLoc

@@ -1,12 +1,8 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { ensureSchema, sql } from "./db";
 import { notifyLater } from "./game";
-import { MOOD_BY_KEY } from "./mood-options";
 import { todayStr } from "./time";
 import type { Profile } from "./types";
-
-export type Mood = { profile_id: number; mood: string; note: string; updated_at: string };
 
 export type Deed = {
   id: number;
@@ -16,43 +12,6 @@ export type Deed = {
   thanked: boolean;
   created_at: string;
 };
-
-// ---------------------------------------------------------------- ruh hali
-
-/**
- * Kişinin o günkü "nasıl hissediyorsun?" bildirim saati: 10:00–20:00 arasında,
- * kişi ve güne göre değişen ama gün içinde sabit bir saat ("HH:MM").
- */
-export function moodAskTime(profileId: number, day: string): string {
-  const h = createHash("sha256").update(`mood:${profileId}:${day}`).digest();
-  const minutes = 10 * 60 + (h.readUInt32BE(0) % (10 * 60));
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
-export async function setMood(me: Profile, partner: Profile, mood: string, note: string): Promise<string | null> {
-  await ensureSchema();
-  const m = MOOD_BY_KEY[mood];
-  if (!m) return "Bir seçenek seç.";
-  const clean = note.trim().slice(0, 140);
-  const day = todayStr();
-  await sql`
-    insert into moods (profile_id, day, mood, note) values (${me.id}, ${day}, ${mood}, ${clean})
-    on conflict (profile_id, day) do update set mood = excluded.mood, note = excluded.note, updated_at = now()`;
-  notifyLater(partner.id, {
-    title: `${m.emoji} ${me.name} şu an ${m.label.toLocaleLowerCase("tr")} hissediyor`,
-    body: clean ? `"${clean}"` : "Biz sekmesinden görebilirsin.",
-    url: "/biz#his",
-    tag: `mood-${me.id}`,
-  });
-  return null;
-}
-
-export async function moodsForDay(day = todayStr()): Promise<Mood[]> {
-  await ensureSchema();
-  const rows = await sql<{ profile_id: number; mood: string; note: string; updated_at: Date }[]>`
-    select profile_id, mood, note, updated_at from moods where day = ${day}`;
-  return rows.map((r) => ({ ...r, updated_at: r.updated_at.toISOString() }));
-}
 
 // ---------------------------------------------------------------- partnerin için ne yaptın
 

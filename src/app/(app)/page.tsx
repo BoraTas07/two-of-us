@@ -112,7 +112,7 @@ export default async function TodayPage() {
         </div>
       )}
 
-      <div className="card mt-4 px-4 pt-4 pb-1.5">
+      <div className="card mt-4 px-4 pt-4 pb-3">
         <div className="flex items-baseline justify-between">
           <h2 className="text-xl">Bugünün planı</h2>
           <span className="text-xs text-muted">
@@ -145,12 +145,6 @@ export default async function TodayPage() {
           </>
         )}
         {v.mine.length === 0 && v.shared.length === 0 && <p className="py-4 text-center text-sm text-muted">Bugün sana ait görev yok. Keyfine bak.</p>}
-        <Link href="/gorevler/yeni" className="flex items-center gap-3 border-t border-line/70 py-3 text-sm text-brand">
-          <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-dashed border-brand/60">
-            <Icon name="plus" size={14} />
-          </span>
-          Görev ekle
-        </Link>
       </div>
 
       <div className={`mt-3 rounded-[1.25rem] bg-accent p-4 text-[#f3efe6] ${theme.def.plaid ? "ekose" : ""}`}>

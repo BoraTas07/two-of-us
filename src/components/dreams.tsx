@@ -173,7 +173,7 @@ function CompleteSheet({ d, onClose }: { d: Dream; onClose: () => void }) {
     setBusy(true);
     setErr(null);
     const fd = new FormData();
-    if (blob) fd.append("photo", new File([blob], "hayal.jpg", { type: "image/jpeg" }));
+    if (blob) fd.append("photo", new File([blob], "hayal.jpg", { type: blob.type || "image/jpeg" }));
     try {
       const res = await fetch(`/api/hayaller/${d.id}/tamamla`, { method: "POST", body: fd });
       const r = (await res.json().catch(() => ({}))) as { error?: string };

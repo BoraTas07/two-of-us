@@ -219,7 +219,10 @@ export async function todayView(me: Profile, partner: Profile) {
 
   const visible = visibleTo(tasks, me.id).filter((t) => showToday(t, today, idx));
   const v = { meId: me.id, partnerName: partner.name, sub: state.sub };
+  // Alışkanlıklar ve tekrarlayan görevler üstte, tek seferlikler altta; her grubun içinde bitenler sona
+  const group = (t: TaskItem) => (t.kind === "once" ? 1 : 0);
   const sortItems = (a: TaskItem, b: TaskItem) =>
+    group(a) - group(b) ||
     Number(!!a.done) - Number(!!b.done) ||
     Number(b.overdue) - Number(a.overdue) ||
     (a.remindTime ?? "99").localeCompare(b.remindTime ?? "99");

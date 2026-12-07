@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { addDeedAction, removeDeedAction, thankDeedAction } from "@/app/actions";
-import { DEED_PRESETS } from "@/lib/mood-options";
+import { DEED_PRESETS } from "@/lib/deed-presets";
 import type { Deed } from "@/lib/moods";
 
 export default function DeedCard({

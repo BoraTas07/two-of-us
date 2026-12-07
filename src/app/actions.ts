@@ -18,13 +18,13 @@ import { removeSubscription, saveSubscription, sendPush } from "@/lib/push";
 import { storeNotification } from "@/lib/notifications";
 import { archiveReward, buyReward, fulfillPurchase, saveReward } from "@/lib/shop";
 import { createObjection, resolveObjection, withdrawObjection } from "@/lib/objections";
-import { markEmojisSeen, sendEmoji } from "@/lib/emoji-server";
 import { requestLocation, saveLocation, setSharing } from "@/lib/location";
 import { reactSong, removeTodaySong, shareSong } from "@/lib/songs";
-import { addDeed, removeDeed, setMood, thankDeed } from "@/lib/moods";
+import { addDeed, removeDeed, thankDeed } from "@/lib/moods";
 import { addComment, deleteComment, deleteMoment, reactMoment } from "@/lib/moments";
 import { answerSwap, cancelSwap, offerSwap } from "@/lib/swaps";
 import { addGlass, removeGlass } from "@/lib/counts";
+import { deleteEvent, saveEvent, type EventInput } from "@/lib/events";
 import { addCustomQuestion, answerQuestion, removeCustomQuestion } from "@/lib/questions";
 import { addDream, removeDream } from "@/lib/dreams";
 import { addItems, clearChecked, removeItem, toggleItem } from "@/lib/shopping";
@@ -421,19 +421,6 @@ export async function renewWidgetAction() {
 
 // ---------------------------------------------------------------- emojiler
 
-export async function sendEmojiAction(emoji: string) {
-  const { me, partner } = await requireUser();
-  const err = await sendEmoji(me, partner, emoji);
-  if (err) return { error: err };
-  refresh();
-  return { ok: true };
-}
-
-export async function markEmojisSeenAction(ids: number[]) {
-  const { me } = await requireUser();
-  await markEmojisSeen(me.id, ids.filter((n) => Number.isInteger(n)).slice(0, 50));
-}
-
 // ---------------------------------------------------------------- konum
 
 export async function setLocationSharingAction(on: boolean) {
@@ -490,13 +477,6 @@ export async function reactSongAction(songId: number, emoji: string | null) {
 }
 
 // ---------------------------------------------------------------- ruh hali & partnerin için
-
-export async function setMoodAction(mood: string, note: string) {
-  const { me, partner } = await requireUser();
-  const err = await setMood(me, partner, mood, note);
-  refresh();
-  return err ? { error: err } : { ok: true };
-}
 
 export async function addDeedAction(emoji: string, text: string) {
   const { me, partner } = await requireUser();
@@ -685,4 +665,19 @@ export async function removeGlassAction(taskId: number) {
   const r = await removeGlass(me, taskId);
   refresh();
   return r;
+}
+
+// ---------------------------------------------------------------- ortak takvim
+
+export async function saveEventAction(v: EventInput) {
+  const { me, partner } = await requireUser();
+  const err = await saveEvent(me, partner, v);
+  refresh();
+  return err ? { error: err } : { ok: true };
+}
+
+export async function deleteEventAction(id: number) {
+  await requireUser();
+  await deleteEvent(id);
+  refresh();
 }

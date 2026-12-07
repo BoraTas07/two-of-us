@@ -418,6 +418,27 @@ create table if not exists penalties (
   created_at timestamptz not null default now(),
   unique (task_id, profile_id)
 );
+
+-- Ortak takvim: etkinlikler ve çalışma takvimi (görevlerden bağımsız)
+create table if not exists events (
+  id serial primary key,
+  title text not null,
+  kind text not null default 'etkinlik' check (kind in ('etkinlik', 'calisma')),
+  person_id int references profiles(id) on delete cascade,
+  start_date text not null,
+  end_date text not null,
+  all_day boolean not null default true,
+  start_time text,
+  end_time text,
+  repeat text not null default 'none' check (repeat in ('none', 'weekly', 'monthly', 'yearly')),
+  repeat_days int[] not null default '{}',
+  repeat_until text,
+  notes text not null default '',
+  remind int,
+  created_by int not null references profiles(id),
+  created_at timestamptz not null default now(),
+  archived boolean not null default false
+);
 `;
 
 /**
@@ -425,7 +446,7 @@ create table if not exists penalties (
  * HİÇ şema komutu (ALTER TABLE vb.) çalışmaz. ALTER TABLE tabloyu tamamen kilitler; her açılışta
  * çalıştırmak, yarım kalmış bir bağlantı kilit tutarken bütün uygulamayı kilitleyebiliyordu.
  */
-const SCHEMA_VERSION = "18";
+const SCHEMA_VERSION = "19";
 
 /** Bir işlemin (transaction) asla sonsuza dek beklememesi için sınırlar */
 export async function txGuard(tx: { unsafe: postgres.Sql["unsafe"] }, statementSec = 15) {
