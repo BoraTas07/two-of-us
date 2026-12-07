@@ -175,7 +175,7 @@ public class TwoOfUsWidget extends AppWidgetProvider {
 
         // Dokununca: uygulama (bağlı değilse kurulum ekranı)
         Intent open = appUrl != null
-                ? new Intent(Intent.ACTION_VIEW, Uri.parse(appUrl))
+                ? new Intent(ctx, MainActivity.class).putExtra("url", "/")
                 : new Intent(ctx, SetupActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, open,

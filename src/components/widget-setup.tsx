@@ -68,8 +68,8 @@ function AndroidSteps({ dataUrl }: { dataUrl: string }) {
   return (
     <ol className="space-y-2.5 text-sm font-semibold">
       <Step n={1}>
-        Two Of Us Android uygulamasını indir. Uygulama ve ana ekran widget&apos;ı birlikte gelir; eski widget
-        uygulaman varsa onun üstüne güncellenir.
+        Two Of Us Android uygulamasını indir. Kendi penceresi olan bir uygulama; ana ekran widget&apos;ı ve
+        bildirimler içinde. Eski sürüm varsa onun üstüne güncellenir.
         <a href="/two-of-us.apk" download className="btn mt-2 w-full bg-brand text-on-brand">
           ⬇️ Two Of Us uygulamasını indir (APK)
         </a>

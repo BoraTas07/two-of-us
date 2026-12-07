@@ -444,6 +444,13 @@ alter table events add column if not exists vibe_color text;
 alter table events add column if not exists vibe_pattern text;
 alter table events drop constraint if exists events_kind_check;
 alter table events add constraint events_kind_check check (kind in ('etkinlik', 'calisma', 'vibe'));
+
+-- Android uygulamasının Firebase bildirim anahtarları
+create table if not exists app_tokens (
+  token text primary key,
+  profile_id int not null references profiles(id) on delete cascade,
+  updated_at timestamptz not null default now()
+);
 `;
 
 /**
@@ -451,7 +458,7 @@ alter table events add constraint events_kind_check check (kind in ('etkinlik', 
  * HİÇ şema komutu (ALTER TABLE vb.) çalışmaz. ALTER TABLE tabloyu tamamen kilitler; her açılışta
  * çalıştırmak, yarım kalmış bir bağlantı kilit tutarken bütün uygulamayı kilitleyebiliyordu.
  */
-const SCHEMA_VERSION = "20";
+const SCHEMA_VERSION = "21";
 
 /** Bir işlemin (transaction) asla sonsuza dek beklememesi için sınırlar */
 export async function txGuard(tx: { unsafe: postgres.Sql["unsafe"] }, statementSec = 15) {

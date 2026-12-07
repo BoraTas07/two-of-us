@@ -8,6 +8,7 @@ import ThemeFx from "@/components/theme-fx";
 import { currentTheme } from "@/lib/theme-server";
 import { balanceOf } from "@/lib/shop";
 import BottomNav from "@/components/bottom-nav";
+import AppBridge from "@/components/app-bridge";
 import AutoRefresh from "@/components/auto-refresh";
 import Celebration from "@/components/celebration";
 import { unreadCount } from "@/lib/notifications";
@@ -72,6 +73,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {theme.decor && <ThemeFx layers={theme.def.footFx} />}
       </div>
       <BottomNav />
+      <AppBridge profileId={me.id} themeColor={theme.def.head} bgColor={theme.def.bg} />
       <AutoRefresh />
       <Celebration />
       <LocationTracker sharing={sharingLocation} />

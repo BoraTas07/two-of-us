@@ -1,4 +1,5 @@
 import "server-only";
+import { sendFcm } from "./fcm";
 import * as webpush from "web-push";
 import { getOrCreateConfig, sql } from "./db";
 
@@ -56,6 +57,15 @@ export async function hasSubscription(profileId: number): Promise<boolean> {
 
 /** Bir kişinin kayıtlı tüm cihazlarına bildirim gönderir. Hata uygulamayı durdurmaz. */
 export async function sendPush(profileId: number, msg: PushMessage): Promise<number> {
+  // Android uygulaması (Firebase) + tarayıcı/PWA (Web Push)
+  const app = await sendFcm(profileId, msg).catch((e) => {
+    console.error("Uygulama bildirimi hatası:", e);
+    return 0;
+  });
+  return app + (await sendWebPush(profileId, msg));
+}
+
+async function sendWebPush(profileId: number, msg: PushMessage): Promise<number> {
   try {
     const subs = await sql<{ endpoint: string; keys: { p256dh: string; auth: string } }[]>`
       select endpoint, keys from push_subscriptions where profile_id = ${profileId}`;

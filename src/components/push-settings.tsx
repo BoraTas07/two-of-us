@@ -10,7 +10,13 @@ type Env = {
   standalone: boolean;
   permission: NotificationPermission | "unsupported";
   subscribed: boolean;
+  /** Android uygulamasının içinde mi (bildirimler uygulama üzerinden gelir) */
+  app: boolean;
 };
+
+export function inApp(): boolean {
+  return typeof navigator !== "undefined" && navigator.userAgent.includes("TwoOfUsApp");
+}
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -33,6 +39,7 @@ async function readEnv(): Promise<Env> {
     subscribed = !!(await reg?.pushManager.getSubscription());
   }
   return {
+    app: inApp(),
     supported,
     ios,
     standalone,
@@ -70,7 +77,7 @@ function IosInstallSteps() {
 /** Ana sayfada, bildirimler kapalıysa görünen küçük uyarı */
 export function PushBannerInner() {
   const [env] = useEnv();
-  if (!env || env.subscribed) return null;
+  if (!env || env.subscribed || env.app) return null;
   if (!env.supported && !env.ios) return null;
   return (
     <Link href="/profil#bildirimler" className="flex items-center gap-2.5 rounded-2xl bg-ice-soft px-3 py-2.5 text-sm">
@@ -89,6 +96,30 @@ export default function PushSettings({ publicKey }: { publicKey: string }) {
   const [msg, setMsg] = useState<string | null>(null);
 
   if (!env) return <div className="h-20" />;
+
+  if (env.app) {
+    return (
+      <div className="rounded-2xl bg-sage-soft p-4">
+        <div className="font-black">📱 Bildirimler uygulama üzerinden geliyor</div>
+        <p className="mt-1 text-sm font-semibold text-muted">
+          Açıp kapatmak için telefonun Ayarlar → Uygulamalar → Two Of Us → Bildirimler bölümünü kullan.
+        </p>
+        <button
+          className="btn mt-3 w-full bg-surface text-ink"
+          disabled={busy}
+          onClick={() =>
+            start(async () => {
+              const r = await testPushAction();
+              setMsg(r && "sent" in r && r.sent ? "Deneme bildirimi gönderildi 🔔" : "Gönderilemedi. Firebase kurulumu tamamlanmamış olabilir.");
+            })
+          }
+        >
+          Deneme bildirimi gönder
+        </button>
+        {msg && <p className="mt-2 text-sm font-semibold">{msg}</p>}
+      </div>
+    );
+  }
 
   if (env.ios && !env.standalone) {
     return (
