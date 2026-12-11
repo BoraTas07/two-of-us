@@ -1,21 +1,20 @@
 import "server-only";
 import { createSign } from "node:crypto";
-import { sql } from "./db";
+import { getConfig, setConfig, sql } from "./db";
 import type { PushMessage } from "./push";
 
 // Android uygulamasına Firebase Cloud Messaging (HTTP v1) ile bildirim.
-// Ayarlar Vercel ortam değişkenlerinden okunur:
-//   FIREBASE_SERVICE_ACCOUNT  → Firebase'den indirilen servis hesabı JSON'u (gizli)
-//   FIREBASE_GOOGLE_SERVICES  → Android uygulaması için indirilen google-services.json (gizli değil)
+// Ayarlar Profil → Bildirimler'den yüklenen iki dosyadan gelir (veritabanında saklanır):
+//   servis hesabı JSON'u (gizli) ve Android uygulamasının google-services.json'u (gizli değil).
+// İstenirse Vercel ortam değişkenleri de kullanılabilir (FIREBASE_SERVICE_ACCOUNT, FIREBASE_GOOGLE_SERVICES).
 // Biri eksikse uygulama bildirimleri sessizce atlanır, web bildirimleri çalışmaya devam eder.
 
 const PACKAGE = "app.twoofus.widget";
 
 type ServiceAccount = { project_id: string; client_email: string; private_key: string };
 
-function serviceAccount(): ServiceAccount | null {
+export function parseServiceAccount(raw: string | null | undefined): ServiceAccount | null {
   try {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!raw) return null;
     const sa = JSON.parse(raw) as ServiceAccount;
     return sa.project_id && sa.client_email && sa.private_key ? { ...sa, private_key: sa.private_key.replace(/\\n/g, "\n") } : null;
@@ -24,16 +23,26 @@ function serviceAccount(): ServiceAccount | null {
   }
 }
 
+async function serviceAccount(): Promise<ServiceAccount | null> {
+  return parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT || (await getConfig("firebase_service_account")));
+}
+
+export type AndroidConfig = { apiKey: string; appId: string; projectId: string; senderId: string };
+
 /** Uygulamanın Firebase'i başlatmak için ihtiyaç duyduğu herkese açık ayarlar */
-export function androidConfig(): { apiKey: string; appId: string; projectId: string; senderId: string } | null {
+export async function androidConfig(): Promise<AndroidConfig | null> {
+  return parseGoogleServices(process.env.FIREBASE_GOOGLE_SERVICES || (await getConfig("firebase_google_services")));
+}
+
+/** google-services.json → uygulamanın ihtiyaç duyduğu ayarlar (bu paket adı yoksa null) */
+export function parseGoogleServices(raw: string | null | undefined): AndroidConfig | null {
   try {
-    const raw = process.env.FIREBASE_GOOGLE_SERVICES;
     if (!raw) return null;
     const j = JSON.parse(raw);
     const client = (j.client ?? []).find(
       (c: { client_info?: { android_client_info?: { package_name?: string } } }) =>
         c.client_info?.android_client_info?.package_name === PACKAGE,
-    ) ?? j.client?.[0];
+    );
     const apiKey = client?.api_key?.[0]?.current_key;
     const appId = client?.client_info?.mobilesdk_app_id;
     const projectId = j.project_info?.project_id;
@@ -81,7 +90,7 @@ export async function removeAppToken(token: string): Promise<void> {
 
 /** Kişinin uygulama yüklü cihazlarına bildirim gönderir; gönderilen cihaz sayısını döner */
 export async function sendFcm(profileId: number, msg: PushMessage): Promise<number> {
-  const sa = serviceAccount();
+  const sa = await serviceAccount();
   if (!sa) return 0;
   const tokens = await sql<{ token: string }[]>`select token from app_tokens where profile_id = ${profileId}`;
   if (!tokens.length) return 0;
@@ -120,4 +129,60 @@ export async function sendFcm(profileId: number, msg: PushMessage): Promise<numb
     }),
   );
   return sent;
+}
+
+export type FirebaseStatus = { configured: boolean; projectId: string | null; devices: { profile_id: number; n: number }[] };
+
+export async function firebaseStatus(): Promise<FirebaseStatus> {
+  const [cfg, sa] = await Promise.all([androidConfig(), serviceAccount()]);
+  const devices = await sql<{ profile_id: number; n: number }[]>`
+    select profile_id, count(*)::int as n from app_tokens group by profile_id`;
+  return { configured: !!cfg && !!sa, projectId: cfg?.projectId ?? sa?.project_id ?? null, devices };
+}
+
+/**
+ * Profil'den yüklenen iki dosyayı doğrular, Firebase'e bağlanmayı dener ve kaydeder.
+ * Hata varsa kullanıcıya anlaşılır bir mesaj döner.
+ */
+export async function saveFirebaseFiles(googleServices: string, serviceAccountJson: string): Promise<string | null> {
+  const cfg = parseGoogleServices(googleServices);
+  if (!cfg) {
+    try {
+      JSON.parse(googleServices);
+    } catch {
+      return "İlk dosya okunamadı. Firebase'den indirdiğin google-services.json dosyasını seç.";
+    }
+    return `google-services.json dosyasında "${PACKAGE}" paket adlı Android uygulaması yok. Firebase'de Android uygulamasını bu paket adıyla eklemelisin.`;
+  }
+  const sa = parseServiceAccount(serviceAccountJson);
+  if (!sa) return "İkinci dosya bir servis hesabı anahtarı değil. Proje ayarları → Hizmet hesapları'ndan oluşturduğun .json dosyasını seç.";
+  if (sa.project_id !== cfg.projectId)
+    return `İki dosya farklı Firebase projelerine ait (${cfg.projectId} ve ${sa.project_id}). İkisini de aynı projeden indir.`;
+  let auth: string;
+  try {
+    cached = null;
+    auth = await accessToken(sa);
+  } catch (e) {
+    return `Dosyalar doğru görünüyor ama Firebase bağlantıyı kabul etmedi: ${(e as Error).message}`;
+  }
+  // Bildirim servisi (Cloud Messaging API V1) açık mı? Sahte bir anahtarla "deneme" gönderimi:
+  // servis açıksa "geçersiz anahtar" der, kapalıysa "servis devre dışı" der.
+  try {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ validate_only: true, message: { token: "deneme", data: { a: "b" } } }),
+    });
+    const text = await res.text();
+    if (res.status === 403 || /SERVICE_DISABLED|has not been used|is disabled/.test(text)) {
+      const url = text.match(/https:\/\/console\.developers\.google\.com\/apis\/api\/fcm\.googleapis\.com[^"\s]*/)?.[0]
+        ?? `https://console.cloud.google.com/apis/library/fcm.googleapis.com?project=${sa.project_id}`;
+      return `Dosyalar doğru, ama projende bildirim servisi (Firebase Cloud Messaging API) kapalı. Şu bağlantıyı aç, "Etkinleştir" (Enable) düğmesine bas, birkaç dakika bekleyip dosyaları tekrar yükle: ${url}`;
+    }
+  } catch {
+    // ağ sorunu: kaydı engelleme
+  }
+  await setConfig("firebase_google_services", googleServices);
+  await setConfig("firebase_service_account", serviceAccountJson);
+  return null;
 }

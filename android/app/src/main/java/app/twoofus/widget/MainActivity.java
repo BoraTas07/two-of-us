@@ -230,10 +230,13 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (fileCb != null) fileCb.onReceiveValue(null);
             fileCb = cb;
-            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
-            Intent chooser = Intent.createChooser(pick, "Fotoğraf seç");
-            // Kamerayla çekme seçeneği
-            try {
+            // Sayfa ne istiyorsa: fotoğraf (galeri + kamera) ya da başka dosya (ör. Firebase .json dosyaları)
+            boolean images = true;
+            for (String t : params.getAcceptTypes()) if (t != null && !t.isEmpty() && !t.startsWith("image/")) images = false;
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(images ? "image/*" : "*/*");
+            Intent chooser = Intent.createChooser(pick, images ? "Fotoğraf seç" : "Dosya seç");
+            cameraUri = null;
+            if (images) try {
                 File dir = new File(getCacheDir(), "camera");
                 dir.mkdirs();
                 File f = File.createTempFile("foto", ".jpg", dir);

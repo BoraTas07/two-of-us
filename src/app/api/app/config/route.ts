@@ -4,6 +4,6 @@ import { androidConfig } from "@/lib/fcm";
 // Böylece Firebase sonradan kurulsa bile uygulamayı yeniden yüklemek gerekmez.
 export const dynamic = "force-dynamic";
 
-export function GET() {
-  return Response.json({ firebase: androidConfig() }, { headers: { "Cache-Control": "no-store" } });
+export async function GET() {
+  return Response.json({ firebase: await androidConfig() }, { headers: { "Cache-Control": "no-store" } });
 }

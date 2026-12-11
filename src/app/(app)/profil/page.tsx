@@ -8,6 +8,8 @@ import { getConfig, sql } from "@/lib/db";
 import { cronKey, vapidPublicKey } from "@/lib/push";
 import { SectionTitle } from "@/components/ui";
 import PushSettings from "@/components/push-settings";
+import FirebaseSetup from "@/components/firebase-setup";
+import { firebaseStatus } from "@/lib/fcm";
 import { PinForm, ProfileForm } from "@/components/profile-forms";
 import CopyBox from "@/components/copy-box";
 import ThemeSettings from "@/components/theme-settings";
@@ -24,6 +26,7 @@ export default async function ProfilePage() {
   const widgetUrl = `${proto}://${host}/api/widget?t=${encodeURIComponent(await widgetToken(me.id))}`;
   const lastRun = await getConfig("cron_last_run");
   const theme = await currentTheme();
+  const fb = await firebaseStatus();
   const partnerSubs = await sql`select 1 from push_subscriptions where profile_id = ${partner.id} limit 1`;
 
   const cronSql = `create extension if not exists pg_cron;
@@ -58,6 +61,11 @@ select cron.schedule('ikimiz-hatirlatma', '* * * * *',
         <SectionTitle>🔔 Bildirimler</SectionTitle>
         <div className="card p-4">
           <PushSettings publicKey={await vapidPublicKey()} />
+          <FirebaseSetup
+            configured={fb.configured}
+            projectId={fb.projectId}
+            devices={fb.devices.map((d) => ({ name: d.profile_id === me.id ? me.name : partner.name, n: d.n }))}
+          />
           <p className="mt-3 text-xs font-semibold text-muted">
             Bildirimler her cihazda ayrı açılır. {partner.name}:{" "}
             {partnerSubs.length ? "✅ en az bir cihazda açık" : "❌ henüz açmamış"}
