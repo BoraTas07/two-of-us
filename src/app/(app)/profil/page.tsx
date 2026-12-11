@@ -23,6 +23,7 @@ export default async function ProfilePage() {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const cronUrl = `${proto}://${host}/api/cron?key=${await cronKey()}`;
+  const inApp = (h.get("user-agent") ?? "").includes("TwoOfUsApp");
   const widgetUrl = `${proto}://${host}/api/widget?t=${encodeURIComponent(await widgetToken(me.id))}`;
   const lastRun = await getConfig("cron_last_run");
   const theme = await currentTheme();
@@ -76,7 +77,7 @@ select cron.schedule('ikimiz-hatirlatma', '* * * * *',
       <section id="widget">
         <SectionTitle>📱 Ana ekran widget&apos;ı</SectionTitle>
         <div className="card p-4">
-          <WidgetSetup dataUrl={widgetUrl} script={scriptableSource(widgetUrl)} />
+          <WidgetSetup dataUrl={widgetUrl} script={scriptableSource(widgetUrl)} inApp={inApp} />
         </div>
       </section>
 

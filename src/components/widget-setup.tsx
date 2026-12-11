@@ -63,41 +63,100 @@ function IosSteps({ script }: { script: string }) {
   );
 }
 
-function AndroidSteps({ dataUrl }: { dataUrl: string }) {
-  const deepLink = `twoofus://baglan?u=${encodeURIComponent(dataUrl)}`;
+function AndroidSteps() {
   return (
     <ol className="space-y-2.5 text-sm font-semibold">
       <Step n={1}>
-        Two Of Us Android uygulamasını indir. Kendi penceresi olan bir uygulama; ana ekran widget&apos;ı ve
-        bildirimler içinde. Eski sürüm varsa onun üstüne güncellenir.
+        Two Of Us Android uygulamasını indir ve kur. Widget uygulamanın içinde; uygulamaya giriş yapınca
+        kendiliğinden hesabına bağlanır.
         <a href="/two-of-us.apk" download className="btn mt-2 w-full bg-brand text-on-brand">
           ⬇️ Two Of Us uygulamasını indir (APK)
         </a>
       </Step>
       <Step n={2}>
-        İnen dosyaya dokun. &quot;Bilinmeyen uygulamalar&quot; uyarısı çıkarsa <b>Ayarlar</b> → <b>Bu kaynağa izin ver</b>{" "}
-        de ve <b>Yükle</b>&apos;ye bas. (Play Protect sorarsa <b>Yine de yükle</b>.)
-      </Step>
-      <Step n={3}>
-        Kurulunca bu sayfaya dön ve widget&apos;ı hesabına bağla:
-        <a href={deepLink} className="btn mt-2 w-full bg-sage text-white">
-          🔗 Android widget&apos;ını bağla
-        </a>
-        <span className="mt-1.5 block text-xs text-muted">
-          Buton çalışmazsa: bağlantıyı kopyala, widget&apos;ı ana ekrana ekle, üstüne dokun ve &quot;Panodan yapıştır&quot;a bas.
-        </span>
-        <div className="mt-2">
-          <CopyButton text={dataUrl} label="Bağlantıyı kopyala" done="✓ Kopyalandı" />
-        </div>
-      </Step>
-      <Step n={4}>
         Ana ekranda boş bir yere uzun bas → <b>Widget&apos;lar</b> → <b>Two Of Us</b> → ana ekrana sürükle.
       </Step>
     </ol>
   );
 }
 
-export default function WidgetSetup({ dataUrl, script }: { dataUrl: string; script: string }) {
+type NativeApp = {
+  connectWidget?: (url: string) => void;
+  widgetOnHome?: () => boolean;
+  addWidgetToHome?: () => boolean;
+};
+
+/** Uygulamanın içindeyken: widget zaten bağlı; tek dokunuşla ana ekrana eklenir. */
+function InApp({ dataUrl }: { dataUrl: string }) {
+  const [app, setApp] = useState<NativeApp | null>(null);
+  const [onHome, setOnHome] = useState(false);
+  useEffect(() => {
+    const a = (window as unknown as { TwoOfUsApp?: NativeApp }).TwoOfUsApp ?? null;
+    try {
+      a?.connectWidget?.(dataUrl);
+    } catch {}
+    const check = () => {
+      try {
+        setOnHome(!!a?.widgetOnHome?.());
+      } catch {}
+    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setApp(a);
+    check();
+    // Ana ekrana eklendikten sonra uygulamaya dönülünce durumu tazele
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [dataUrl]);
+
+  // Eski uygulama sürümü (kendiliğinden bağlanamıyor): bağlama butonu
+  if (!app?.connectWidget)
+    return (
+      <div className="space-y-2 text-sm font-semibold">
+        <p className="text-muted">
+          Ana ekranında bugünkü görevlerin, serin, havucun ve partnerinin durumu görünsün.
+        </p>
+        <a href={`twoofus://baglan?u=${encodeURIComponent(dataUrl)}`} className="btn w-full bg-brand text-on-brand">
+          🔗 Widget&apos;ı hesabıma bağla
+        </a>
+        <p className="text-xs text-muted">
+          Sonra ana ekranda boş bir yere uzun bas → <b>Widget&apos;lar</b> → <b>Two Of Us</b>.
+        </p>
+      </div>
+    );
+
+  return (
+    <div className="space-y-2 text-sm font-semibold">
+      <p className="text-muted">
+        Ana ekranında bugünkü görevlerin, serin, havucun ve partnerinin durumu görünsün. Dokununca uygulama açılır.
+      </p>
+      {onHome ? (
+        <p className="rounded-2xl bg-surface px-3 py-2.5">✅ Widget ana ekranında ve hesabına bağlı.</p>
+      ) : (
+        <>
+          <p className="rounded-2xl bg-surface px-3 py-2.5">✅ Widget hesabına bağlı, ana ekrana eklemen yeterli.</p>
+          <button
+            type="button"
+            className="btn w-full bg-brand text-on-brand"
+            onClick={() => {
+              let ok = false;
+              try {
+                ok = !!app.addWidgetToHome?.();
+              } catch {}
+              if (!ok) alert("Telefonun bunu desteklemiyor. Ana ekranda boş bir yere uzun bas → Widget'lar → Two Of Us.");
+            }}
+          >
+            ➕ Ana ekrana ekle
+          </button>
+          <p className="text-xs text-muted">
+            Olmazsa: ana ekranda boş bir yere uzun bas → <b>Widget&apos;lar</b> → <b>Two Of Us</b>.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function WidgetSetup({ dataUrl, script, inApp }: { dataUrl: string; script: string; inApp?: boolean }) {
   const [platform, setPlatform] = useState<Platform>("other");
   const [busy, start] = useTransition();
   useEffect(() => {
@@ -106,6 +165,8 @@ export default function WidgetSetup({ dataUrl, script }: { dataUrl: string; scri
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPlatform(/iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : "other");
   }, []);
+
+  if (inApp) return <InApp dataUrl={dataUrl} />;
 
   const ios = (
     <details open={platform === "ios"} className="group">
@@ -116,7 +177,7 @@ export default function WidgetSetup({ dataUrl, script }: { dataUrl: string; scri
   const android = (
     <details open={platform === "android"} className="group">
       <summary className="cursor-pointer list-none py-2 font-black">🤖 Android</summary>
-      <AndroidSteps dataUrl={dataUrl} />
+      <AndroidSteps />
     </details>
   );
 

@@ -3,7 +3,9 @@ package app.twoofus.widget;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -189,6 +191,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setThemeColor(String head) {
             setThemeColor(head, null);
+        }
+
+        /** Giriş yapmış kişinin widget bağlantısı: widget elle bağlamaya gerek kalmadan hesaba bağlanır. */
+        @JavascriptInterface
+        public void connectWidget(String url) {
+            if (url == null || !url.startsWith(App.SITE + "/api/widget?t=")) return;
+            SharedPreferences p = TwoOfUsWidget.prefs(MainActivity.this);
+            if (url.equals(p.getString(TwoOfUsWidget.KEY_URL, null))) return;
+            p.edit().putString(TwoOfUsWidget.KEY_URL, url)
+                    .remove(TwoOfUsWidget.KEY_DATA)
+                    .remove(TwoOfUsWidget.KEY_ERROR)
+                    .apply();
+            TwoOfUsWidget.refresh(getApplicationContext(), null);
+        }
+
+        /** Ana ekranda en az bir Two Of Us widget'ı var mı? */
+        @JavascriptInterface
+        public boolean widgetOnHome() {
+            AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
+            return m.getAppWidgetIds(new ComponentName(MainActivity.this, TwoOfUsWidget.class)).length > 0;
+        }
+
+        /** Telefonun "ana ekrana ekle" penceresini açar (destekleyen başlatıcılarda). */
+        @JavascriptInterface
+        public boolean addWidgetToHome() {
+            AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
+            if (!m.isRequestPinAppWidgetSupported()) return false;
+            return m.requestPinAppWidget(new ComponentName(MainActivity.this, TwoOfUsWidget.class), null, null);
         }
     }
 

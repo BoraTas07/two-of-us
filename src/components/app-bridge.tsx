@@ -2,11 +2,16 @@
 
 import { useEffect } from "react";
 
-type NativeApp = { getFcmToken?: () => string; setThemeColor?: (head: string, bg: string) => void };
+type NativeApp = {
+  getFcmToken?: () => string;
+  setThemeColor?: (head: string, bg: string) => void;
+  connectWidget?: (url: string) => void;
+};
 
 /**
  * Android uygulamasının içindeyken: uygulamanın bildirim anahtarını giriş yapmış kişiye kaydeder
- * ve telefonun üst çubuğunu temanın rengine boyar. Tarayıcıda hiçbir şey yapmaz.
+ * telefonun üst çubuğunu temanın rengine boyar ve ana ekran widget'ını hesaba bağlar.
+ * Tarayıcıda hiçbir şey yapmaz.
  */
 export default function AppBridge({ profileId, themeColor, bgColor }: { profileId: number; themeColor: string; bgColor: string }) {
   useEffect(() => {
@@ -32,6 +37,11 @@ export default function AppBridge({ profileId, themeColor, bgColor }: { profileI
         } catch {}
     };
     send(app.getFcmToken?.());
+    if (app.connectWidget)
+      fetch("/api/app/widget")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { url?: string } | null) => d?.url && app.connectWidget?.(d.url))
+        .catch(() => {});
     const onToken = (e: Event) => send((e as CustomEvent<string>).detail);
     window.addEventListener("twoofus-token", onToken);
     return () => window.removeEventListener("twoofus-token", onToken);

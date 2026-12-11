@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces";
 import "./globals.css";
@@ -28,8 +29,10 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const t = await currentTheme();
+  // Android uygulamasının içinde mi? (uygulama kendi kimliğini tarayıcı bilgisine ekler)
+  const inApp = ((await headers()).get("user-agent") ?? "").includes("TwoOfUsApp");
   return (
-    <html lang="tr" data-theme={t.def.key} style={{ "--hero-photo": `url(${t.def.photo})` } as React.CSSProperties}>
+    <html lang="tr" data-theme={t.def.key} data-app={inApp ? "" : undefined} style={{ "--hero-photo": `url(${t.def.photo})` } as React.CSSProperties}>
       <body className="antialiased">{children}</body>
     </html>
   );

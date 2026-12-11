@@ -67,7 +67,7 @@ export default function BottomNav() {
     <nav
       data-bottom-nav
       className="fixed inset-x-3 z-30 mx-auto max-w-[26rem] rounded-[1.6rem] border border-line bg-surface/90 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)] backdrop-blur-xl"
-      style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      style={{ bottom: "max(var(--gap-bottom), var(--sab))" }}
     >
       <div className="flex items-center justify-around px-1 py-2">
         {ITEMS.map((it) =>
