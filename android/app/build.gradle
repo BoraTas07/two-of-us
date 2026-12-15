@@ -14,20 +14,31 @@ android {
         versionName "3.2"
     }
 
-    // Kişisel uygulama: sabit imza, böylece yeni sürümler eskisinin üstüne kurulabilir
+    // Play yükleme anahtarı depoda tutulmaz: android/keystore.properties varsa onunla imzalanır,
+    // yoksa paket imzasız çıkar ve Play'e yüklemeden önce yükleme anahtarıyla imzalanır.
+    def keystorePropsFile = rootProject.file("keystore.properties")
+    def keystoreProps = new Properties()
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    }
+
     signingConfigs {
-        release {
-            storeFile file("../twoofus.keystore")
-            storePassword "twoofus-widget"
-            keyAlias "twoofus"
-            keyPassword "twoofus-widget"
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile rootProject.file(keystoreProps["storeFile"])
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
