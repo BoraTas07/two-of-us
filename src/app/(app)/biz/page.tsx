@@ -30,11 +30,11 @@ function km(m: number) {
 
 export const metadata = { title: "Biz — Two Of Us" };
 
-type Variant = "1" | "2" | "3" | "4" | "now";
+type Variant = "2" | "now";
 
 export default async function UsPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   const vq = (await searchParams).v;
-  const v: Variant = vq === "1" || vq === "2" || vq === "3" || vq === "4" ? vq : "now";
+  const v: Variant = vq === "2" ? vq : "now";
   const { me, partner } = await requireUser();
   const today = todayStr();
   const week = weekStart(today);
@@ -76,7 +76,6 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
     { href: "/hayaller", icon: "star", emoji: "✨", label: "Hayaller", sub: `${openDreams} sırada`, tone: "var(--xp)" },
     { href: "/anilar", icon: "calendar", emoji: "📸", label: "Anılar", sub: "Günler", tone: "var(--accent)" },
     { href: "/konum", icon: "pin", emoji: "📍", label: "Konum", sub: locText, tone: "var(--ice)" },
-    { href: "#rozetler", icon: "star", emoji: "🏅", label: "Rozetler", sub: `${earned(me.id) + earned(partner.id)} kazanıldı`, tone: "var(--xp)" },
     { href: "/istatistik", icon: "chart", emoji: "📊", label: "İstatistik", sub: "30 gün", tone: "var(--sage)" },
   ];
 
@@ -93,30 +92,8 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
   const goalLine = reached ? "Haftalık hedef tamam 🎉" : `Haftalık ortak hedef ${progress.total}/${target} 🥕`;
 
   // Cam kart sınıfları
-  const glassDark = "border border-white/25 bg-white/12 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_8px_24px_rgba(0,0,0,.18)]";
   const glassLight = "border border-white/60 bg-white/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_8px_24px_rgba(60,40,30,.10)]";
 
-  const badgesSection = (
-    <section id="rozetler" className="scroll-mt-24">
-      <SectionTitle>🏅 Rozetler</SectionTitle>
-      <div className="card p-4">
-        <ul className="space-y-2">
-          {BADGES.map((b) => {
-            const who = [me, partner].filter((p) => owned(p.id).has(b.id));
-            return (
-              <li key={b.id} className="flex items-center gap-2 text-sm">
-                <span className={`text-xl ${who.length ? "" : "opacity-35 grayscale"}`}>{b.emoji}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="font-extrabold">{b.name}</span> <span className="text-xs font-semibold text-muted">· {b.description}</span>
-                </span>
-                <span className="text-sm">{who.map((p) => p.emoji).join(" ")}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
-  );
   const howItWorks = (
     <details className="card mt-6 p-4 text-sm font-semibold text-muted">
       <summary className="cursor-pointer list-none font-black text-ink">Nasıl çalışır? ›</summary>
@@ -130,64 +107,6 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
     </details>
   );
   const hero = <Hero title="Biz" desc={<>{me.name} & {partner.name} · ortak köşeniz</>} />;
-  const photoBg = { background: "linear-gradient(rgba(20,12,10,.35), rgba(20,12,10,.55)), var(--hero-photo) center / cover" };
-
-  // ---------------------------------------------------------------- 1: fotoğraf üstünde cam, aynalı çubuklar
-  if (v === "1")
-    return (
-      <>
-        {hero}
-        <div className="-mx-1 overflow-hidden rounded-[1.8rem] p-3 text-white" style={photoBg}>
-          <div className={`rounded-[1.4rem] p-4 ${glassDark}`}>
-            <div className="flex items-center justify-between">
-              {[A, Bp].map((p, i) => (
-                <div key={p.profile.id} className={`flex items-center gap-2 ${i ? "flex-row-reverse text-right" : ""}`}>
-                  <Avatar emoji={p.profile.emoji} color={p.profile.color} size={46} ring />
-                  <div>
-                    <div className="font-black">{p.profile.name}</div>
-                    <div className="text-xs font-semibold text-white/75">Sv. {p.level.level} · {p.level.title}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 space-y-2.5">
-              {metrics.map((m) => {
-                const max = Math.max(1, m.a, m.b);
-                return (
-                  <div key={m.label}>
-                    <div className="mb-1 flex justify-between text-xs font-bold">
-                      <span className={m.a >= m.b && m.a ? "text-white" : "text-white/70"}>{m.a}</span>
-                      <span className="text-white/80">{m.emoji} {m.label}</span>
-                      <span className={m.b >= m.a && m.b ? "text-white" : "text-white/70"}>{m.b}</span>
-                    </div>
-                    <div className="flex gap-1">
-                      <div className="flex h-2 flex-1 justify-end overflow-hidden rounded-full bg-white/15">
-                        <div className="h-full rounded-full" style={{ width: `${(m.a / max) * 100}%`, background: cA.bg }} />
-                      </div>
-                      <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-white/15">
-                        <div className="h-full rounded-full" style={{ width: `${(m.b / max) * 100}%`, background: cB.bg }} />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-3 text-center text-xs font-bold text-white/80">{goalLine}</div>
-          </div>
-          <nav aria-label="Bölümler" className="mt-3 grid grid-cols-3 gap-2">
-            {cats.map((c) => (
-              <Link key={c.href} href={c.href} className={`flex flex-col items-center rounded-[1.2rem] px-1.5 py-3 text-center ${glassDark}`}>
-                <Icon name={c.icon} size={22} strokeWidth={1.8} />
-                <span className="mt-1.5 text-[13px] font-black">{c.label}</span>
-                <span className="w-full truncate text-[11px] font-semibold text-white/70">{c.sub}</span>
-              </Link>
-            ))}
-          </nav>
-        </div>
-        {badgesSection}
-        {howItWorks}
-      </>
-    );
 
   // ---------------------------------------------------------------- 2: açık cam, renkli lekeler, skor tablosu
   if (v === "2")
@@ -228,144 +147,28 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
               <div className="mt-1 text-center text-xs font-bold text-ink/70">{goalLine}</div>
             </div>
           </div>
-          <nav aria-label="Bölümler" className="relative mt-3 grid grid-cols-2 gap-2.5">
-            {cats.map((c, i) => (
-              <Link key={c.href} href={c.href} className={`flex items-center gap-2.5 rounded-[1.2rem] p-3 ${glassLight} ${i === cats.length - 1 ? "col-span-2" : ""}`}>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white" style={{ background: c.tone }}>
-                  <Icon name={c.icon} size={18} strokeWidth={2} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-black text-ink">{c.label}</span>
-                  <span className="block truncate text-xs font-semibold text-ink/65">{c.sub}</span>
-                </span>
-              </Link>
-            ))}
-          </nav>
-        </div>
-        {badgesSection}
-        {howItWorks}
-      </>
-    );
-
-  // ---------------------------------------------------------------- 3: koyu cam, seviye halkaları
-  const ring = (p: typeof A, c: ReturnType<typeof colorOf>) => {
-    const pct = p.level.needed ? p.level.intoLevel / p.level.needed : 0;
-    const R = 40, C = 2 * Math.PI * R;
-    return (
-      <div className="relative grid h-24 w-24 place-items-center">
-        <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
-          <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="7" />
-          <circle cx="50" cy="50" r={R} fill="none" stroke={c.bg} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
-        </svg>
-        <Avatar emoji={p.profile.emoji} color={p.profile.color} size={62} />
-        <span className="absolute -bottom-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-black" style={{ color: c.dark }}>Sv. {p.level.level}</span>
-      </div>
-    );
-  };
-  if (v === "3")
-    return (
-      <>
-        {hero}
-        <div className="relative -mx-1 overflow-hidden rounded-[1.8rem] p-3 text-white" style={{ background: "linear-gradient(160deg, var(--head), var(--brand-dark) 70%)" }}>
-          <div aria-hidden className="pointer-events-none absolute inset-0">
-            <div className="absolute -top-12 -left-10 h-48 w-48 rounded-full opacity-70 blur-3xl" style={{ background: cA.bg }} />
-            <div className="absolute top-10 -right-12 h-48 w-48 rounded-full opacity-70 blur-3xl" style={{ background: cB.bg }} />
-            <div className="absolute bottom-6 left-1/3 h-40 w-40 rounded-full opacity-40 blur-3xl" style={{ background: "var(--accent)" }} />
-          </div>
-          <div className={`relative rounded-[1.4rem] p-4 ${glassDark}`}>
-            <div className="flex items-start justify-around text-center">
-              {[[A, cA], [Bp, cB]].map(([p, c]) => (
-                <div key={(p as typeof A).profile.id} className="flex flex-col items-center">
-                  {ring(p as typeof A, c as typeof cA)}
-                  <div className="mt-2 font-black">{(p as typeof A).profile.name}</div>
-                  <div className="text-[11px] font-semibold text-white/70">{(p as typeof A).level.title}</div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 grid grid-cols-5 gap-1 text-center">
-              {metrics.map((m) => (
-                <div key={m.label} className="rounded-xl bg-white/10 px-1 py-2">
-                  <div className="text-base">{m.emoji}</div>
-                  <div className="text-[13px] font-black">{m.a}<span className="text-white/50"> · </span>{m.b}</div>
-                  <div className="text-[9px] leading-tight font-semibold text-white/70">{m.label}</div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
-              <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, (progress.total / Math.max(1, target)) * 100)}%` }} />
-            </div>
-            <div className="mt-1 text-center text-xs font-bold text-white/80">{goalLine}</div>
-          </div>
-          <nav aria-label="Bölümler" className="relative mt-3 grid grid-cols-3 gap-2">
+          <nav aria-label="Bölümler" className="relative mt-4 grid grid-cols-2 gap-3">
             {cats.map((c) => (
-              <Link key={c.href} href={c.href} className={`flex aspect-square flex-col justify-between rounded-[1.2rem] p-2.5 ${glassDark}`}>
-                <span className="text-2xl">{c.emoji}</span>
-                <span>
-                  <span className="block text-[13px] leading-tight font-black">{c.label}</span>
-                  <span className="block truncate text-[11px] font-semibold text-white/70">{c.sub}</span>
+              <Link
+                key={c.href}
+                href={c.href}
+                className={`relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] p-4 transition active:scale-[0.97] ${glassLight}`}
+                style={{ backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${c.tone} 22%, transparent), transparent 65%)` }}
+              >
+                <span aria-hidden className="pointer-events-none absolute -right-5 -bottom-5 opacity-[0.13]" style={{ color: c.tone }}>
+                  <Icon name={c.icon} size={104} strokeWidth={1.4} />
+                </span>
+                <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-[0_6px_14px_rgba(0,0,0,.15)]" style={{ background: c.tone }}>
+                  <Icon name={c.icon} size={22} strokeWidth={2} />
+                </span>
+                <span className="relative min-w-0">
+                  <span className="block text-[17px] leading-tight font-black text-ink">{c.label}</span>
+                  <span className="mt-0.5 block truncate text-[13px] font-semibold text-ink/65">{c.sub}</span>
                 </span>
               </Link>
             ))}
           </nav>
         </div>
-        {badgesSection}
-        {howItWorks}
-      </>
-    );
-
-  // ---------------------------------------------------------------- 4: yan yana profil kartları + fotoğraflı kategori kartları
-  if (v === "4")
-    return (
-      <>
-        {hero}
-        <div className="grid grid-cols-2 gap-2.5">
-          {[[A, cA, Bp], [Bp, cB, A]].map(([p0, c0]) => {
-            const p = p0 as typeof A, c = c0 as typeof cA;
-            return (
-              <div key={p.profile.id} className="relative overflow-hidden rounded-[1.5rem] p-3 text-white" style={{ background: `linear-gradient(160deg, ${c.bg}, ${c.dark})` }}>
-                <div aria-hidden className="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-white/20 blur-xl" />
-                <div className="relative flex items-center gap-2">
-                  <Avatar emoji={p.profile.emoji} color={p.profile.color} size={40} ring />
-                  <div className="min-w-0">
-                    <div className="truncate font-black">{p.profile.name}</div>
-                    <div className="text-[11px] font-semibold text-white/80">Sv. {p.level.level} · {p.level.title}</div>
-                  </div>
-                </div>
-                <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
-                  <div className="h-full rounded-full bg-white" style={{ width: `${p.level.needed ? (p.level.intoLevel / p.level.needed) * 100 : 0}%` }} />
-                </div>
-                <div className={`relative mt-3 grid grid-cols-2 gap-1.5 rounded-xl p-2 text-center ${glassDark}`}>
-                  {metrics.slice(0, 4).map((m) => (
-                    <div key={m.label}>
-                      <div className="text-base font-black">{p === A ? m.a : m.b}</div>
-                      <div className="text-[10px] font-semibold text-white/80">{m.emoji} {m.label}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-2 rounded-full bg-surface px-3 py-2 text-center text-xs font-bold text-ink/80">{goalLine}</div>
-        <nav aria-label="Bölümler" className="mt-3 grid grid-cols-2 gap-2.5">
-          {cats.map((c, i) => (
-            <Link
-              key={c.href}
-              href={c.href}
-              className={`relative flex h-28 flex-col justify-end overflow-hidden rounded-[1.3rem] p-2 ${i === cats.length - 1 ? "col-span-2" : ""}`}
-              style={{ background: `linear-gradient(transparent 30%, rgba(0,0,0,.25)), var(--hero-photo) ${(i * 37) % 100}% ${(i * 53) % 100}% / 260%` }}
-            >
-              <span className="absolute top-2 left-2 grid h-8 w-8 place-items-center rounded-full text-white" style={{ background: c.tone }}>
-                <Icon name={c.icon} size={17} strokeWidth={2} />
-              </span>
-              <span className={`rounded-xl px-2.5 py-1.5 text-white ${glassDark}`}>
-                <span className="block text-sm font-black">{c.label}</span>
-                <span className="block truncate text-[11px] font-semibold text-white/80">{c.sub}</span>
-              </span>
-            </Link>
-          ))}
-        </nav>
-        {badgesSection}
         {howItWorks}
       </>
     );
