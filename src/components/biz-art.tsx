@@ -91,9 +91,3 @@ export const ART: Record<string, ReactNode> = {
     </>
   ),
 };
-
-/** Küçük ikon tekrarından oluşan duvar kağıdı deseni */
-export function patternUrl(emoji: string) {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44'><text x='4' y='18' font-size='14' opacity='.22'>${emoji}</text><text x='26' y='40' font-size='14' opacity='.22'>${emoji}</text></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
