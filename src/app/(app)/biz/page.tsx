@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ART, patternUrl } from "@/components/biz-art";
 import Hero from "@/components/hero";
 import { Icon, type IconName } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
@@ -27,7 +28,9 @@ function km(m: number) {
 
 export const metadata = { title: "Biz — Two Of Us" };
 
-export default async function UsPage() {
+export default async function UsPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
+  const vq = (await searchParams).v;
+  const art = vq === "1" || vq === "2" || vq === "3" || vq === "4" ? vq : null;
   const { me, partner } = await requireUser();
   const today = todayStr();
   const week = weekStart(today);
@@ -147,25 +150,65 @@ export default async function UsPage() {
             </div>
           </div>
           <nav aria-label="Bölümler" className="relative mt-4 grid grid-cols-2 gap-3">
-            {cats.map((c) => (
-              <Link
-                key={c.href}
-                href={c.href}
-                className={`relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] p-4 transition active:scale-[0.97] ${glassLight}`}
-                style={{ backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${c.tone} 22%, transparent), transparent 65%)` }}
-              >
-                <span aria-hidden className="pointer-events-none absolute -right-5 -bottom-5 opacity-[0.13]" style={{ color: c.tone }}>
-                  <Icon name={c.icon} size={104} strokeWidth={1.4} />
-                </span>
-                <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-[0_6px_14px_rgba(0,0,0,.15)]" style={{ background: c.tone }}>
-                  <Icon name={c.icon} size={22} strokeWidth={2} />
-                </span>
-                <span className="relative min-w-0">
-                  <span className="block text-[17px] leading-tight font-black text-ink">{c.label}</span>
-                  <span className="mt-0.5 block truncate text-[13px] font-semibold text-ink/65">{c.sub}</span>
-                </span>
-              </Link>
-            ))}
+            {cats.map((c) => {
+              const solid = art === "4";
+              const bg =
+                art === "2"
+                  ? `${patternUrl(c.emoji)}, linear-gradient(145deg, color-mix(in srgb, ${c.tone} 24%, transparent), transparent 70%)`
+                  : solid
+                    ? `linear-gradient(150deg, color-mix(in srgb, ${c.tone} 88%, white), color-mix(in srgb, ${c.tone} 80%, black))`
+                    : `linear-gradient(145deg, color-mix(in srgb, ${c.tone} 22%, transparent), transparent 65%)`;
+              return (
+                <Link
+                  key={c.href}
+                  href={c.href}
+                  className={`relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] p-4 transition active:scale-[0.97] ${
+                    solid ? "border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_10px_24px_rgba(60,40,30,.18)]" : glassLight
+                  }`}
+                  style={{ backgroundImage: bg }}
+                >
+                  {!art && (
+                    <span aria-hidden className="pointer-events-none absolute -right-5 -bottom-5 opacity-[0.13]" style={{ color: c.tone }}>
+                      <Icon name={c.icon} size={104} strokeWidth={1.4} />
+                    </span>
+                  )}
+                  {art === "1" && (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -right-3 -bottom-4 text-[66px] leading-none drop-shadow-[0_8px_12px_rgba(0,0,0,.18)]"
+                      style={{ transform: "rotate(-14deg)" }}
+                    >
+                      {c.emoji}
+                    </span>
+                  )}
+                  {(art === "3" || solid) && (
+                    <svg
+                      aria-hidden
+                      viewBox="0 0 100 100"
+                      className={`pointer-events-none absolute -right-2 -bottom-2 h-[92px] w-[92px] ${solid ? "opacity-35" : ""}`}
+                      style={{ color: solid ? "#fff" : c.tone }}
+                    >
+                      {ART[c.href]}
+                    </svg>
+                  )}
+                  {solid ? (
+                    <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/25 text-white backdrop-blur">
+                      <Icon name={c.icon} size={22} strokeWidth={2} />
+                    </span>
+                  ) : art === "1" ? (
+                    <span />
+                  ) : (
+                    <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-[0_6px_14px_rgba(0,0,0,.15)]" style={{ background: c.tone }}>
+                      <Icon name={c.icon} size={22} strokeWidth={2} />
+                    </span>
+                  )}
+                  <span className="relative min-w-0">
+                    <span className={`block text-[17px] leading-tight font-black ${solid ? "text-white" : "text-ink"}`}>{c.label}</span>
+                    <span className={`mt-0.5 block truncate text-[13px] font-semibold ${solid ? "text-white/80" : "text-ink/65"}`}>{c.sub}</span>
+                  </span>
+                </Link>
+              );
+            })}
           </nav>
         </div>
         {howItWorks}
