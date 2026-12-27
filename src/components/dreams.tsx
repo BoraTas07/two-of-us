@@ -1,5 +1,6 @@
 "use client";
 
+import { DREAM_EMOJIS } from "@/lib/emojis";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addDreamAction, removeDreamAction } from "@/app/actions";
@@ -11,7 +12,6 @@ import { CarrotChip } from "./ui";
 
 type Person = { id: number; name: string; emoji: string };
 
-const DREAM_EMOJIS = ["🌟", "✈️", "🏖️", "🎈", "⛺", "🍝", "🎢", "🏔️", "🎤", "🐶", "🏠", "📚", "🚗", "🎨", "🌌", "💍"];
 
 export function DreamForm() {
   const [open, setOpen] = useState(false);

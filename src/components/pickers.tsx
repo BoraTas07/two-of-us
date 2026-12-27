@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
+
 import { COLORS, colorOf } from "@/lib/types";
+
+const SHORT = 16;
 
 export function EmojiPicker({
   name,
@@ -16,28 +20,56 @@ export function EmojiPicker({
   color?: string;
 }) {
   const c = colorOf(color);
+  const [all, setAll] = useState(false);
+  const [custom, setCustom] = useState("");
+  const many = options.length > SHORT + 4;
+  // Kısa listede seçili emoji görünmüyorsa onu da başa ekle
+  const shown = !many || all ? options : [...(options.slice(0, SHORT).includes(value) || !value ? [] : [value]), ...options.slice(0, SHORT)];
+  const btn = (e: string) => (
+    <button
+      type="button"
+      key={e}
+      onClick={() => onChange(e)}
+      aria-label={e}
+      aria-pressed={value === e}
+      className="flex h-10 w-10 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
+      style={value === e ? { background: c.soft, boxShadow: `inset 0 0 0 2px ${c.bg}` } : { background: "var(--bg)" }}
+    >
+      {e}
+    </button>
+  );
   return (
     <div>
       <input type="hidden" name={name} value={value} />
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((e) => (
+      <div className={`flex flex-wrap gap-1.5 ${all ? "max-h-64 overflow-y-auto pr-1" : ""}`}>
+        {shown.map(btn)}
+        {many && (
           <button
             type="button"
-            key={e}
-            onClick={() => onChange(e)}
-            aria-label={e}
-            aria-pressed={value === e}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
-            style={
-              value === e
-                ? { background: c.soft, boxShadow: `inset 0 0 0 2px ${c.bg}` }
-                : { background: "var(--bg)" }
-            }
+            onClick={() => setAll(!all)}
+            className="flex h-10 items-center justify-center rounded-xl bg-bg px-3 text-sm font-bold text-muted"
           >
-            {e}
+            {all ? "Daha az" : `+${options.length - SHORT} daha`}
           </button>
-        ))}
+        )}
       </div>
+      {all && (
+        <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-muted">
+          Başka bir emoji:
+          <input
+            className="input h-10 w-20 text-center text-xl"
+            value={custom}
+            maxLength={8}
+            inputMode="text"
+            placeholder="🙂"
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              setCustom(v);
+              if (v && /\p{Extended_Pictographic}/u.test(v)) onChange(v);
+            }}
+          />
+        </label>
+      )}
     </div>
   );
 }
@@ -81,11 +113,7 @@ export function ColorPicker({
           );
         })}
       </div>
-      {taken && taken in COLORS && (
-        <p className="mt-1.5 text-xs font-semibold text-muted">
-          Soluk renk partnerinin; herkesin rengi farklı olmalı.
-        </p>
-      )}
+      {taken && taken in COLORS && <p className="mt-1.5 text-xs font-semibold text-muted">Soluk renk partnerinin; herkesin rengi farklı olmalı.</p>}
     </div>
   );
 }

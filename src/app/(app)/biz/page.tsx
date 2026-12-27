@@ -6,9 +6,8 @@ import { requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { weekProgress, weeklyGoalTarget, xpTotals } from "@/lib/game";
 import { todayStr, weekStart } from "@/lib/time";
-import { colorOf } from "@/lib/types";
 import { loadState, personSummary } from "@/lib/views";
-import { Avatar, ProgressBar } from "@/components/ui";
+import { ProgressBar } from "@/components/ui";
 import GoalEditor from "@/components/goal-editor";
 import { todayQuestion } from "@/lib/questions";
 import { openCount } from "@/lib/shopping";
@@ -55,9 +54,7 @@ export default async function UsPage() {
   const owned = (pid: number) => new Map(badgeRows.filter((b) => b.profile_id === pid).map((b) => [b.badge_id, b.earned_at]));
 
   const earned = (pid: number) => owned(pid).size;
-  const locText = partnerLoc
-    ? `${locAgo(partnerLoc.updatedAt)}${myLoc ? ` · ${km(distanceMeters(myLoc, partnerLoc))}` : ""}`
-    : mySharing ? "Açık" : "Kapalı";
+  const locText = partnerLoc ? `${locAgo(partnerLoc.updatedAt)}${myLoc ? ` · ${km(distanceMeters(myLoc, partnerLoc))}` : ""}` : mySharing ? "Açık" : "Kapalı";
   const partnerSong = songs.find((x) => x.profile_id === partner.id);
   const answered = question.answers.some((a) => a.profile_id === me.id);
 
@@ -82,7 +79,6 @@ export default async function UsPage() {
     { label: "Bu hafta ortak", emoji: "💞", a: progress.byProfile.get(A.profile.id) ?? 0, b: progress.byProfile.get(Bp.profile.id) ?? 0 },
     { label: "Rozet", emoji: "🏅", a: earned(A.profile.id), b: earned(Bp.profile.id) },
   ];
-  const cA = colorOf(A.profile.color), cB = colorOf(Bp.profile.color);
   const goalLine = reached ? "Haftalık hedef tamam 🎉" : `Haftalık ortak hedef ${progress.total}/${target} 🥕`;
 
   // Cam kart sınıfları
@@ -100,77 +96,105 @@ export default async function UsPage() {
       </ul>
     </details>
   );
-  const hero = <Hero title="Biz" desc={<>{me.name} & {partner.name} · ortak köşeniz</>} />;
+  const hero = (
+    <Hero
+      title="Biz"
+      desc={
+        <>
+          {me.name} & {partner.name} · ortak köşeniz
+        </>
+      }
+    />
+  );
 
-    return (
-      <>
-        {hero}
-        <div className="relative -mx-4 overflow-hidden px-4 pt-1 pb-4">
-          <div aria-hidden className="pointer-events-none absolute inset-0">
-            <div className="absolute -top-10 -left-16 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: cA.bg }} />
-            <div className="absolute top-24 -right-16 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: cB.bg }} />
-            <div className="absolute bottom-0 left-1/4 h-56 w-56 rounded-full opacity-45 blur-3xl" style={{ background: "var(--head)" }} />
-          </div>
-          <div className={`relative rounded-[1.6rem] p-4 ${glassLight}`}>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
-              <div className="flex flex-col items-center">
-                <Avatar emoji={A.profile.emoji} color={A.profile.color} size={56} ring />
-                <div className="mt-1 font-black">{A.profile.name}</div>
-                <div className="text-[11px] font-extrabold" style={{ color: cA.dark }}>Sv. {A.level.level} · {A.level.title}</div>
-              </div>
-              <div className="font-serif text-2xl text-ink/50">&amp;</div>
-              <div className="flex flex-col items-center">
-                <Avatar emoji={Bp.profile.emoji} color={Bp.profile.color} size={56} ring />
-                <div className="mt-1 font-black">{Bp.profile.name}</div>
-                <div className="text-[11px] font-extrabold" style={{ color: cB.dark }}>Sv. {Bp.level.level} · {Bp.level.title}</div>
-              </div>
-            </div>
-            <div className="mt-3 divide-y divide-white/70">
-              {metrics.map((m) => (
-                <div key={m.label} className="grid grid-cols-[1fr_auto_1fr] items-center py-1.5 text-center">
-                  <span className={`text-lg ${m.a > m.b ? "font-black" : "font-semibold text-ink/60"}`} style={m.a > m.b ? { color: cA.dark } : undefined}>{m.a}</span>
-                  <span className="min-w-28 text-xs font-bold text-ink/70">{m.emoji} {m.label}</span>
-                  <span className={`text-lg ${m.b > m.a ? "font-black" : "font-semibold text-ink/60"}`} style={m.b > m.a ? { color: cB.dark } : undefined}>{m.b}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-2">
-              <ProgressBar value={progress.total} max={target} color="var(--head)" height={8} />
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <div className="text-xs font-bold text-ink/70">
-                  {goalLine}
-                  <span className="block font-semibold text-ink/55">
-                    {reached ? "İkinize de +50 🥕 verildi" : "Ulaşınca ikinize de +50 🥕"} · {goalsDone} kez başardınız
-                  </span>
-                </div>
-                <GoalEditor target={target} />
-              </div>
-            </div>
-          </div>
-          <nav aria-label="Bölümler" className="relative mt-4 grid grid-cols-2 gap-3">
-            {cats.map((c) => (
-              <Link
-                key={c.href}
-                href={c.href}
-                className={`relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] p-4 transition active:scale-[0.97] ${glassLight}`}
-                style={{ backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${c.tone} 22%, transparent), transparent 65%)` }}
-              >
-                {/* Kartın konusunu anlatan küçük çizim */}
-                <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -right-2 -bottom-2 h-[92px] w-[92px]" style={{ color: c.tone }}>
-                  {ART[c.href]}
-                </svg>
-                <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-[0_6px_14px_rgba(0,0,0,.15)]" style={{ background: c.tone }}>
-                  <Icon name={c.icon} size={22} strokeWidth={2} />
-                </span>
-                <span className="relative min-w-0">
-                  <span className="block text-[17px] leading-tight font-black text-ink">{c.label}</span>
-                  <span className="mt-0.5 block truncate text-[13px] font-semibold text-ink/65">{c.sub}</span>
-                </span>
-              </Link>
-            ))}
-          </nav>
+  return (
+    <>
+      {hero}
+      <div className="relative -mx-4 overflow-hidden px-4 pt-1 pb-4">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute -top-10 -left-16 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: "var(--accent)" }} />
+          <div className="absolute top-24 -right-16 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: "var(--xp)" }} />
+          <div className="absolute bottom-0 left-1/4 h-56 w-56 rounded-full opacity-45 blur-3xl" style={{ background: "var(--head)" }} />
         </div>
-        {howItWorks}
-      </>
-    );
+        <div className={`relative rounded-[1.6rem] p-4 ${glassLight}`}>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+            <div className="flex flex-col items-center">
+              <span className="grid h-14 w-14 place-items-center rounded-full border border-white/70 bg-white/60 text-[30px] shadow-[0_4px_12px_rgba(60,40,30,.10)]">
+                {A.profile.emoji}
+              </span>
+              <div className="mt-1 font-black">{A.profile.name}</div>
+              <div className="text-[11px] font-extrabold" style={{ color: "var(--muted)" }}>
+                Sv. {A.level.level} · {A.level.title}
+              </div>
+            </div>
+            <div className="font-serif text-2xl text-ink/50">&amp;</div>
+            <div className="flex flex-col items-center">
+              <span className="grid h-14 w-14 place-items-center rounded-full border border-white/70 bg-white/60 text-[30px] shadow-[0_4px_12px_rgba(60,40,30,.10)]">
+                {Bp.profile.emoji}
+              </span>
+              <div className="mt-1 font-black">{Bp.profile.name}</div>
+              <div className="text-[11px] font-extrabold" style={{ color: "var(--muted)" }}>
+                Sv. {Bp.level.level} · {Bp.level.title}
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 divide-y divide-white/70">
+            {metrics.map((m) => (
+              <div key={m.label} className="grid grid-cols-[1fr_auto_1fr] items-center py-1.5 text-center">
+                <span className={`text-lg ${m.a > m.b ? "font-black" : "font-semibold text-ink/60"}`} style={m.a > m.b ? { color: "var(--brand)" } : undefined}>
+                  {m.a}
+                </span>
+                <span className="min-w-28 text-xs font-bold text-ink/70">
+                  {m.emoji} {m.label}
+                </span>
+                <span className={`text-lg ${m.b > m.a ? "font-black" : "font-semibold text-ink/60"}`} style={m.b > m.a ? { color: "var(--brand)" } : undefined}>
+                  {m.b}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2">
+            <ProgressBar value={progress.total} max={target} color="var(--head)" height={8} />
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-ink/70">
+                {goalLine}
+                <span className="block font-semibold text-ink/55">
+                  {reached ? "İkinize de +50 🥕 verildi" : "Ulaşınca ikinize de +50 🥕"} · {goalsDone} kez başardınız
+                </span>
+              </div>
+              <GoalEditor target={target} />
+            </div>
+          </div>
+        </div>
+        <nav aria-label="Bölümler" className="relative mt-4 grid grid-cols-2 gap-3">
+          {cats.map((c) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className={`relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] p-4 transition active:scale-[0.97] ${glassLight}`}
+              style={{ backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${c.tone} 22%, transparent), transparent 65%)` }}
+            >
+              {/* Kartın konusunu anlatan küçük çizim */}
+              <svg
+                aria-hidden
+                viewBox="0 0 100 100"
+                className="pointer-events-none absolute -right-1 -bottom-1 h-[76px] w-[76px] opacity-40"
+                style={{ color: c.tone }}
+              >
+                {ART[c.href]}
+              </svg>
+              <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-[0_6px_14px_rgba(0,0,0,.15)]" style={{ background: c.tone }}>
+                <Icon name={c.icon} size={22} strokeWidth={2} />
+              </span>
+              <span className="relative min-w-0">
+                <span className="block text-[17px] leading-tight font-black text-ink">{c.label}</span>
+                <span className="mt-0.5 block truncate text-[13px] font-semibold text-ink/65">{c.sub}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {howItWorks}
+    </>
+  );
 }
