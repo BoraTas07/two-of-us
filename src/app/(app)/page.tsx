@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { formatLong, nowHM } from "@/lib/time";
+import { MONTHS, nowHM, weekday, WEEKDAYS_LONG } from "@/lib/time";
+import { locationOf } from "@/lib/location";
+import WeatherCard from "@/components/weather-card";
 import { todayView } from "@/lib/views";
 import { Avatar, Blobs, SectionTitle } from "@/components/ui";
 import type { TaskItem } from "@/lib/views";
@@ -53,6 +55,7 @@ export default async function TodayPage() {
   const rewards = await pendingRewardCounts(me.id);
   const toAnswer = await objectionsToAnswer(me.id);
   const theme = await currentTheme();
+  const myLoc = await locationOf(me.id);
   const people = {
     me: { id: me.id, name: me.name, emoji: me.emoji, color: me.color },
     partner: {
@@ -97,7 +100,6 @@ export default async function TodayPage() {
     <>
       <Hero
         big
-        sub={`Bugün · ${formatLong(v.today)}`}
         title={
           theme.greeting ?? (
             <>
@@ -106,20 +108,15 @@ export default async function TodayPage() {
             </>
           )
         }
-      >
-        <div className="mt-4 flex gap-2">
-          {v.week.map((d) => (
-            <div
-              key={d.day}
-              className={`flex-1 rounded-2xl py-1.5 text-center text-[11px] ${d.today ? "bg-[#f6ece4] text-head" : "bg-white/12 text-white/75"}`}
-            >
-              {d.wd}
-              <b className={`block font-serif text-[17px] leading-tight font-medium ${d.today ? "text-head" : "text-white"}`}>{d.num}</b>
-              <span className={`mx-auto mt-0.5 block h-1 w-1 rounded-full ${d.done ? (d.today ? "bg-head" : "bg-white") : "bg-transparent"}`} />
-            </div>
-          ))}
-        </div>
-      </Hero>
+        right={
+          <WeatherCard
+            dayNum={Number(v.today.slice(8))}
+            monthName={MONTHS[Number(v.today.slice(5, 7)) - 1]}
+            weekdayName={WEEKDAYS_LONG[weekday(v.today)]}
+            hint={myLoc ? { lat: Math.round(myLoc.lat * 100) / 100, lng: Math.round(myLoc.lng * 100) / 100 } : null}
+          />
+        }
+      />
 
       <div className="mt-3 space-y-2 empty:hidden">
         <PushBanner />

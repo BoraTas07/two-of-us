@@ -638,3 +638,35 @@ h2 {
   border: 1px solid rgb(255 255 255 / 0.6);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 8px 24px rgb(60 40 30 / 0.08);
 }
+
+/* Hava durumu kartı: yağmur ve kar */
+.weather-rain,
+.weather-snow {
+  position: absolute;
+  inset: -40px 0 0;
+  pointer-events: none;
+  opacity: 0.35;
+}
+.weather-rain {
+  background-image: repeating-linear-gradient(105deg, transparent 0 9px, rgb(255 255 255 / 0.7) 9px 10px, transparent 10px 22px);
+  background-size: 60px 60px;
+  animation: weather-fall 0.9s linear infinite;
+}
+.weather-snow {
+  background-image: radial-gradient(circle, #fff 1.4px, transparent 1.6px), radial-gradient(circle, #fff 1px, transparent 1.2px);
+  background-size: 26px 26px, 17px 17px;
+  background-position: 0 0, 9px 6px;
+  opacity: 0.8;
+  animation: weather-fall 6s linear infinite;
+}
+@keyframes weather-fall {
+  to {
+    transform: translateY(40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather-rain,
+  .weather-snow {
+    animation: none;
+  }
+}

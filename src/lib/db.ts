@@ -205,6 +205,10 @@ create table if not exists purchases (
   fulfilled_at timestamptz
 );
 
+-- Alınıp teslim edilmiş ödüller tek kullanımlıktır: mağazada kalmasın
+update rewards set archived = true
+  where not archived and exists (select 1 from purchases p where p.reward_id = rewards.id and p.status = 'teslim');
+
 -- Widget bağlantısı: değiştirilince eski widget bağlantıları geçersiz olur
 alter table profiles add column if not exists widget_nonce text;
 
@@ -458,7 +462,7 @@ create table if not exists app_tokens (
  * HİÇ şema komutu (ALTER TABLE vb.) çalışmaz. ALTER TABLE tabloyu tamamen kilitler; her açılışta
  * çalıştırmak, yarım kalmış bir bağlantı kilit tutarken bütün uygulamayı kilitleyebiliyordu.
  */
-const SCHEMA_VERSION = "21";
+const SCHEMA_VERSION = "22";
 
 /** Bir işlemin (transaction) asla sonsuza dek beklememesi için sınırlar */
 export async function txGuard(tx: { unsafe: postgres.Sql["unsafe"] }, statementSec = 15) {

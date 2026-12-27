@@ -177,21 +177,6 @@ export default async function ShopPage() {
         </div>
       )}
 
-      {v.history.length > 0 && (
-        <details className="mt-6">
-          <summary className="cursor-pointer px-1 font-serif text-lg">Geçmiş</summary>
-          <ul className="card mt-2 divide-y divide-line">
-            {v.history.map((p) => (
-              <li key={p.id} className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold">
-                <span>{p.emoji}</span>
-                <span className="flex-1">{p.title}</span>
-                <span>{p.buyer_id === me.id ? me.emoji : partner.emoji}</span>
-                <span className="text-xs text-muted">{p.fulfilled_at ? day(p.fulfilled_at) : ""}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </>
   );
 }

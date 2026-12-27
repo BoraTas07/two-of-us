@@ -183,6 +183,8 @@ export async function fulfillPurchase(me: Profile, purchaseId: number): Promise<
   if (!p || p.status !== "bekliyor") return "Ödül bulunamadı.";
   if (p.giver_id !== me.id) return "Bunu sadece ödülü verecek kişi işaretleyebilir.";
   await sql`update purchases set status = 'teslim', fulfilled_at = now() where id = ${p.id}`;
+  // Alınıp teslim edilen ödül tek kullanımlık: mağazadan kalkar
+  if (p.reward_id) await sql`update rewards set archived = true where id = ${p.reward_id}`;
   if (p.buyer_id !== me.id) {
     notifyLater(p.buyer_id, {
       title: `💝 ${me.name} ödülünü teslim etti`,
