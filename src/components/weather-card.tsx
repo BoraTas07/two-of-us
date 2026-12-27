@@ -34,6 +34,18 @@ const TEXT: Record<Kind, string> = {
   storm: "Fırtınalı",
 };
 
+/** Camın havaya göre hafif tonu */
+const TINT: Record<Kind | "night", string> = {
+  clear: "linear-gradient(155deg, rgb(255 205 130 / 0.42), rgb(255 170 110 / 0.14) 60%, rgb(255 255 255 / 0.08))",
+  partly: "linear-gradient(155deg, rgb(255 214 150 / 0.3), rgb(200 215 235 / 0.2) 55%, rgb(255 255 255 / 0.1))",
+  cloudy: "linear-gradient(160deg, rgb(205 212 222 / 0.38), rgb(160 170 185 / 0.2))",
+  fog: "linear-gradient(160deg, rgb(225 225 225 / 0.36), rgb(190 190 195 / 0.18))",
+  rain: "linear-gradient(160deg, rgb(120 145 175 / 0.42), rgb(80 100 130 / 0.22))",
+  snow: "linear-gradient(160deg, rgb(225 238 255 / 0.42), rgb(190 210 235 / 0.2))",
+  storm: "linear-gradient(160deg, rgb(95 85 130 / 0.5), rgb(60 55 90 / 0.28))",
+  night: "linear-gradient(160deg, rgb(60 70 130 / 0.48), rgb(40 40 90 / 0.26))",
+};
+
 const ln = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
 /** İnce çizgi hava simgeleri */
@@ -141,19 +153,7 @@ function askPosition(): Promise<Coords | null> {
   });
 }
 
-export default function WeatherCard({
-  dayNum,
-  monthName,
-  weekdayName,
-  hint,
-  look,
-}: {
-  dayNum: number;
-  monthName: string;
-  weekdayName: string;
-  hint: Coords | null;
-  look?: string;
-}) {
+export default function WeatherCard({ dayNum, monthName, weekdayName, hint }: { dayNum: number; monthName: string; weekdayName: string; hint: Coords | null }) {
   const [w, setW] = useState<Weather | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -199,43 +199,13 @@ export default function WeatherCard({
     );
   const glass = "border border-white/25 bg-white/[0.12] shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_30px_-12px_rgb(0_0_0/0.4)] backdrop-blur-md";
 
-  // 2: kutusuz, sağa yaslı yazı; efekt yazının arkasında hafifçe parlar
-  if (look === "2")
-    return (
-      <div className="relative w-[8.4rem] shrink-0 py-2 pr-1 text-right text-white" aria-label={label}>
-        {k && (
-          <span className="absolute -inset-x-3 -inset-y-2 [mask-image:radial-gradient(closest-side,black,transparent)]">
-            <Effect k={k} day={day} />
-          </span>
-        )}
-        <div className="relative">
-          <div className="text-[12px] font-semibold tracking-[0.18em] uppercase opacity-75">{weekdayName}</div>
-          <div className="mt-0.5 text-[22px] leading-tight font-medium">
-            {dayNum} {monthName}
-          </div>
-          <div className="mt-1.5 flex justify-end">{weatherLine}</div>
-        </div>
-      </div>
-    );
-
-  // 3: cam kapsül, büyük gün adı
-  if (look === "3")
-    return (
-      <div className={`relative w-[8.8rem] shrink-0 overflow-hidden rounded-[1.6rem] px-3.5 py-3 text-white ${glass}`} aria-label={label}>
-        {k && <Effect k={k} day={day} />}
-        <div className="relative">
-          <div className="text-[24px] leading-none font-light">{weekdayName}</div>
-          <div className="mt-1 text-[13px] font-medium opacity-80">
-            {dayNum} {monthName}
-          </div>
-          <div className="mt-3">{weatherLine}</div>
-        </div>
-      </div>
-    );
-
-  // 1 (varsayılan): cam kart
+  // Cam kart; camın tonu havaya göre değişir
   return (
-    <div className={`relative w-[8.6rem] shrink-0 overflow-hidden rounded-[1.4rem] p-3 text-white ${glass}`} aria-label={label}>
+    <div
+      className={`relative w-[8.6rem] shrink-0 overflow-hidden rounded-[1.4rem] p-3 text-white transition-[background] duration-700 ${glass}`}
+      style={k ? { background: TINT[day ? k : "night"] } : undefined}
+      aria-label={label}
+    >
       {k && <Effect k={k} day={day} />}
       <div className="relative">
         <div className="text-[11px] font-semibold tracking-[0.16em] uppercase opacity-70">{weekdayName}</div>

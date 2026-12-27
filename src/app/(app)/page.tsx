@@ -49,8 +49,7 @@ function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
   );
 }
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ h?: string }> }) {
-  const hq = (await searchParams).h;
+export default async function TodayPage() {
   const { me, partner } = await requireUser();
   const v = await todayView(me, partner);
   const rewards = await pendingRewardCounts(me.id);
@@ -114,7 +113,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             dayNum={Number(v.today.slice(8))}
             monthName={MONTHS[Number(v.today.slice(5, 7)) - 1]}
             weekdayName={WEEKDAYS_LONG[weekday(v.today)]}
-            look={hq}
             hint={myLoc ? { lat: Math.round(myLoc.lat * 100) / 100, lng: Math.round(myLoc.lng * 100) / 100 } : null}
           />
         }

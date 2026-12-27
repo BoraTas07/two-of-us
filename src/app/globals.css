@@ -690,8 +690,23 @@ h2 {
   background: radial-gradient(circle, rgb(255 226 170 / 0.95), rgb(255 200 120 / 0.4) 40%, transparent 70%);
   animation: wx-pulse 6s ease-in-out infinite;
 }
+.wx-sun::after {
+  /* Güneş ışınları: yavaşça döner */
+  content: "";
+  position: absolute;
+  inset: -20px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 236 190 / 0.35) 0 6deg, transparent 6deg 24deg);
+  mask-image: radial-gradient(circle, transparent 28%, black 32%, transparent 68%);
+  animation: wx-spin 40s linear infinite;
+}
 .wx-sun-soft {
   opacity: 0.6;
+}
+@keyframes wx-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .wx-moon {
   top: -30px;
@@ -710,13 +725,17 @@ h2 {
   animation: wx-twinkle 4s ease-in-out infinite;
 }
 .wx-cloud {
-  top: 6px;
-  right: -30px;
-  width: 110px;
-  height: 46px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.42);
-  filter: blur(9px);
+  /* Bulut silueti: üç yuvarlak bir arada */
+  top: 4px;
+  right: -26px;
+  width: 104px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.4);
+  box-shadow:
+    22px -16px 0 2px rgb(255 255 255 / 0.4),
+    50px -6px 0 -2px rgb(255 255 255 / 0.4);
+  filter: blur(4px);
   animation: wx-drift 14s ease-in-out infinite alternate;
 }
 .wx-cloud-2 {
@@ -770,6 +789,7 @@ h2 {
 }
 @media (prefers-reduced-motion: reduce) {
   .wx-sun,
+  .wx-sun::after,
   .wx-stars,
   .wx-cloud,
   .wx-fog,

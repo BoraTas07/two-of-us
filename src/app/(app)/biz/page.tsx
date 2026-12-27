@@ -21,7 +21,15 @@ function locAgo(iso: string) {
 }
 
 /** Biz sayfasının sade toprak paleti: kiremit, zeytin yeşili, kum; zemin krem */
-const EARTH = ["#b4583c", "#6f7445", "#c9a97c"];
+/** Yumuşak, birbiriyle uyumlu paletler (önizleme: ?v=1..3) */
+const PALETTES: Record<string, { name: string; tones: string[]; accent: string; bar: string }> = {
+  // Toprak: kiremit, şeftali, kum, zeytin, adaçayı, sütlü kahve, gül kurusu, haki
+  "1": { name: "Toprak", tones: ["#c9785b", "#9a9a62", "#d9a07a", "#a8b08a", "#c8ad7f", "#b98a6e", "#d4a28c", "#8f9670"], accent: "#b4583c", bar: "#8f9670" },
+  // Kiremidin tonları
+  "2": { name: "Kiremit", tones: ["#c46e4f", "#de9f7f", "#a9664b", "#d38865", "#bf7a5c", "#d9a68a", "#b4583c", "#c98a6a"], accent: "#a9502f", bar: "#c46e4f" },
+  // Adaçayı ve kum
+  "3": { name: "Adaçayı", tones: ["#8f9a6e", "#c9b48c", "#a7ae86", "#d6c7a1", "#7f8c68", "#b7a884", "#9fae94", "#c2bb95"], accent: "#6d7a52", bar: "#8f9a6e" },
+};
 const CREAM = "#f6efe3";
 const INK = "#3b2f27";
 
@@ -34,6 +42,7 @@ export const metadata = { title: "Biz — Two Of Us" };
 export default async function UsPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   const vq = (await searchParams).v;
   const look = vq === "2" || vq === "3" ? vq : "1";
+  const pal = PALETTES[look];
   const { me, partner } = await requireUser();
   const today = todayStr();
   const week = weekStart(today);
@@ -115,9 +124,9 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
       {hero}
       <div className="relative -mx-4 overflow-hidden px-4 pt-1 pb-4">
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-10 -left-16 h-64 w-64 rounded-full opacity-40 blur-3xl" style={{ background: EARTH[0] }} />
-          <div className="absolute top-24 -right-16 h-64 w-64 rounded-full opacity-40 blur-3xl" style={{ background: EARTH[1] }} />
-          <div className="absolute bottom-0 left-1/4 h-56 w-56 rounded-full opacity-45 blur-3xl" style={{ background: EARTH[2] }} />
+          <div className="absolute -top-10 -left-16 h-64 w-64 rounded-full opacity-40 blur-3xl" style={{ background: pal.tones[0] }} />
+          <div className="absolute top-24 -right-16 h-64 w-64 rounded-full opacity-40 blur-3xl" style={{ background: pal.tones[1] }} />
+          <div className="absolute bottom-0 left-1/4 h-56 w-56 rounded-full opacity-45 blur-3xl" style={{ background: pal.tones[2] }} />
         </div>
         <div
           className="relative rounded-[1.6rem] border border-white/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.8),0_8px_24px_rgba(60,40,30,.10)] backdrop-blur-xl"
@@ -147,20 +156,20 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
           <div className="mt-3 divide-y divide-white/70">
             {metrics.map((m) => (
               <div key={m.label} className="grid grid-cols-[1fr_auto_1fr] items-center py-1.5 text-center">
-                <span className={`text-lg ${m.a > m.b ? "font-black" : "font-semibold text-ink/60"}`} style={m.a > m.b ? { color: EARTH[0] } : undefined}>
+                <span className={`text-lg ${m.a > m.b ? "font-black" : "font-semibold text-ink/60"}`} style={m.a > m.b ? { color: pal.accent } : undefined}>
                   {m.a}
                 </span>
                 <span className="min-w-28 text-xs font-bold text-ink/70">
                   {m.emoji} {m.label}
                 </span>
-                <span className={`text-lg ${m.b > m.a ? "font-black" : "font-semibold text-ink/60"}`} style={m.b > m.a ? { color: EARTH[0] } : undefined}>
+                <span className={`text-lg ${m.b > m.a ? "font-black" : "font-semibold text-ink/60"}`} style={m.b > m.a ? { color: pal.accent } : undefined}>
                   {m.b}
                 </span>
               </div>
             ))}
           </div>
           <div className="mt-2">
-            <ProgressBar value={progress.total} max={target} color={EARTH[1]} height={8} />
+            <ProgressBar value={progress.total} max={target} color={pal.bar} height={8} />
             <div className="mt-1.5 flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-ink/70">
                 {goalLine}
@@ -174,48 +183,29 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
         </div>
         <nav aria-label="Bölümler" className="relative mt-4 grid grid-cols-2 gap-3">
           {cats.map((c, i) => {
-            // Sade toprak paleti: kiremit, zeytin, kum (kremin üstünde)
-            const tone = EARTH[i % 3];
-            const onTone = tone === EARTH[2] ? INK : CREAM;
-            if (look === "3")
-              return (
-                <Link
-                  key={c.href}
-                  href={c.href}
-                  className="relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_8px_20px_rgba(60,40,30,.14)] transition active:scale-[0.97]"
-                  style={{ background: tone, color: onTone }}
-                >
-                  <Icon name={c.icon} size={24} strokeWidth={1.6} />
-                  <span className="min-w-0">
-                    <span className="block text-[17px] leading-tight font-bold">{c.label}</span>
-                    <span className="mt-0.5 block truncate text-[13px] font-medium opacity-75">{c.sub}</span>
-                  </span>
-                </Link>
-              );
+            const tone = pal.tones[i % pal.tones.length];
             return (
               <Link
                 key={c.href}
                 href={c.href}
-                className="relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] border border-white/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.8),0_8px_20px_rgba(60,40,30,.08)] backdrop-blur-xl transition active:scale-[0.97]"
-                style={{ background: `color-mix(in srgb, ${CREAM} 82%, transparent)` }}
+                className="relative flex h-32 flex-col justify-between overflow-hidden rounded-[1.6rem] border border-white/60 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_8px_24px_rgba(60,40,30,.08)] backdrop-blur-xl transition active:scale-[0.97]"
+                style={{
+                  background: `linear-gradient(150deg, color-mix(in srgb, ${tone} 26%, rgb(255 255 255 / .5)), rgb(255 255 255 / .38) 70%)`,
+                }}
               >
-                {look === "2" ? (
-                  <>
-                    <span aria-hidden className="absolute -right-6 -bottom-6 h-[88px] w-[88px] rounded-full" style={{ background: tone }} />
-                    <span aria-hidden className="absolute right-3.5 bottom-3.5" style={{ color: onTone }}>
-                      <Icon name={c.icon} size={22} strokeWidth={1.7} />
-                    </span>
-                    <span />
-                  </>
-                ) : (
-                  <span className="flex items-start justify-between" style={{ color: tone }}>
-                    <Icon name={c.icon} size={26} strokeWidth={1.5} />
-                    <span className="text-lg leading-none opacity-40" style={{ color: INK }}>
-                      ›
-                    </span>
-                  </span>
-                )}
-                <span className={`relative min-w-0 ${look === "2" ? "pr-12" : ""}`} style={{ color: INK }}>
+                {/* Camın arkasında yumuşak renk ışığı */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-8 -bottom-10 h-28 w-28 rounded-full opacity-45 blur-2xl"
+                  style={{ background: tone }}
+                />
+                <span
+                  className="relative grid h-10 w-10 place-items-center rounded-[0.9rem] border border-white/60"
+                  style={{ background: `color-mix(in srgb, ${tone} 30%, rgb(255 255 255 / .6))`, color: `color-mix(in srgb, ${tone} 70%, ${INK})` }}
+                >
+                  <Icon name={c.icon} size={20} strokeWidth={1.8} />
+                </span>
+                <span className="relative min-w-0" style={{ color: INK }}>
                   <span className="block text-[17px] leading-tight font-bold">{c.label}</span>
                   <span className="mt-0.5 block truncate text-[13px] font-medium opacity-60">{c.sub}</span>
                 </span>
