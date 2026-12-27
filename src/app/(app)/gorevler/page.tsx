@@ -2,7 +2,7 @@ import Link from "next/link";
 import Hero from "@/components/hero";
 import { requireUser } from "@/lib/auth";
 import { allTasksView, type TaskItem } from "@/lib/views";
-import { Blobs, Empty, SectionTitle } from "@/components/ui";
+import { Blobs, Empty } from "@/components/ui";
 import TaskCard from "@/components/task-card";
 import { formatRelative } from "@/lib/time";
 
@@ -22,8 +22,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { me, partner } = await requireUser();
   const sp = await searchParams;
   const raw = sp.kim;
-  const look = sp.g === "1" || sp.g === "2" || sp.g === "3" ? sp.g : null;
-  const q = look ? `g=${look}` : "";
   const kim: FilterKey = FILTERS.some((f) => f.key === raw) ? (raw as FilterKey) : "ben";
   const v = await allTasksView(me, partner);
   const people = {
@@ -36,8 +34,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     },
   };
 
-  const pick = (i: TaskItem) =>
-    kim === "ben" ? i.assigneeId === me.id : kim === "partner" ? i.assigneeId === partner.id : kim === "ortak" ? i.shared : true;
+  const pick = (i: TaskItem) => (kim === "ben" ? i.assigneeId === me.id : kim === "partner" ? i.assigneeId === partner.id : kim === "ortak" ? i.shared : true);
   const items = v.items.filter(pick);
   const groups: { title: string; items: TaskItem[]; empty: string }[] = [
     {
@@ -67,13 +64,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Link>
         }
       />
-      <div className={look ? "relative isolate -mx-4 px-4 pb-2" : ""}>
-        {look && <Blobs />}
-        <nav className={`mt-3 flex gap-1.5 overflow-x-auto p-1.5 ${look ? "glass rounded-[1.2rem]" : "rounded-2xl bg-line/60"}`}>
+      <div className="relative isolate -mx-4 px-4 pb-2">
+        <Blobs />
+        <nav className={`mt-3 flex gap-1.5 overflow-x-auto p-1.5 glass rounded-[1.2rem]`}>
           {FILTERS.map((f) => (
             <Link
               key={f.key}
-              href={f.key === "ben" ? `/gorevler${q ? `?${q}` : ""}` : `/gorevler?kim=${f.key}${q ? `&${q}` : ""}`}
+              href={f.key === "ben" ? "/gorevler" : `/gorevler?kim=${f.key}`}
               className={`flex-1 rounded-xl px-2 py-2 text-center text-sm font-extrabold whitespace-nowrap ${
                 kim === f.key ? "bg-surface text-brand shadow-[0_3px_0_var(--line)]" : "text-muted"
               }`}
@@ -102,55 +99,23 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </Empty>
           </div>
         ) : (
-          groups.map((g) =>
-            look === "3" ? (
-              <section key={g.title} className="glass mt-4 rounded-[1.5rem] px-4 pt-3 pb-1">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-serif text-lg">{g.title}</h2>
-                  <span className="text-sm font-semibold text-ink/60">{g.items.length}</span>
+          groups.map((g) => (
+            <section key={g.title} className="glass mt-4 rounded-[1.5rem] px-4 pt-3 pb-1">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-lg">{g.title}</h2>
+                <span className="text-sm font-semibold text-ink/60">{g.items.length}</span>
+              </div>
+              {g.items.length ? (
+                <div className="divide-y divide-white/70">
+                  {g.items.map((t) => (
+                    <TaskCard key={t.id} item={t} me={people.me} partner={people.partner} today={v.today} subsOpen={false} variant="row" look="glass" />
+                  ))}
                 </div>
-                {g.items.length ? (
-                  <div className="divide-y divide-white/70">
-                    {g.items.map((t) => (
-                      <TaskCard
-                        key={t.id}
-                        item={t}
-                        me={people.me}
-                        partner={people.partner}
-                        today={v.today}
-                        subsOpen={false}
-                        variant="row"
-                        look="glass"
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="pt-1 pb-3 text-sm text-ink/60">{g.empty}</p>
-                )}
-              </section>
-            ) : (
-              <section key={g.title}>
-                <SectionTitle right={<span className="text-sm font-bold text-muted">{g.items.length}</span>}>{g.title}</SectionTitle>
-                {g.items.length ? (
-                  <div className="space-y-2">
-                    {g.items.map((t) => (
-                      <TaskCard
-                        key={t.id}
-                        item={t}
-                        me={people.me}
-                        partner={people.partner}
-                        today={v.today}
-                        subsOpen={false}
-                        look={look ? "glass" : undefined}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="px-1 text-sm font-semibold text-muted">{g.empty}</p>
-                )}
-              </section>
-            ),
-          )
+              ) : (
+                <p className="pt-1 pb-3 text-sm text-ink/60">{g.empty}</p>
+              )}
+            </section>
+          ))
         )}
       </div>
 

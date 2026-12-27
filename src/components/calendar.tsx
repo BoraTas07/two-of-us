@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { deleteEventAction, saveEventAction } from "@/app/actions";
-import { expand, shortTime, timeText, vibeBackground, VIBE_COLORS, VIBE_PATTERNS, type CalEvent, type EventKind, type Repeat } from "@/lib/events-core";
+import { expand, vibeBackground, VIBE_COLORS, VIBE_PATTERNS, type CalEvent, type EventKind, type Repeat } from "@/lib/events-core";
 import { addDays, formatLong, MONTHS, weekday, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "@/lib/time";
 import { Portal } from "./photo";
 
@@ -23,15 +23,12 @@ export default function Calendar({
   partner,
   today,
   initialDay,
-  look,
 }: {
   events: CalEvent[];
   me: Person;
   partner: Person;
   today: string;
   initialDay: string;
-  /** Tasarım önizlemesi */
-  look?: "1" | "2" | "3";
 }) {
   const [month, setMonth] = useState(initialDay.slice(0, 7));
   const [day, setDay] = useState(initialDay);
@@ -43,197 +40,65 @@ export default function Calendar({
   const gridStart = addDays(first, -weekday(first));
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const shown = events.filter((e) =>
-    filter === "hepsi" ? true : filter === "ben" ? e.person_id === me.id : filter === "o" ? e.person_id === partner.id : filter === "ortak" ? e.person_id === null : e.kind === "calisma",
+    filter === "hepsi"
+      ? true
+      : filter === "ben"
+        ? e.person_id === me.id
+        : filter === "o"
+          ? e.person_id === partner.id
+          : filter === "ortak"
+            ? e.person_id === null
+            : e.kind === "calisma",
   );
   const occ = useMemo(() => expand(shown, cells[0], cells[41]), [shown, cells]);
   const colorOf = (ev: CalEvent) =>
-    ev.person_id === me.id ? { bg: me.bg, soft: me.soft } : ev.person_id === partner.id ? { bg: partner.bg, soft: partner.soft } : { bg: "var(--brand)", soft: "var(--brand-soft)" };
+    ev.person_id === me.id
+      ? { bg: me.bg, soft: me.soft }
+      : ev.person_id === partner.id
+        ? { bg: partner.bg, soft: partner.soft }
+        : { bg: "var(--brand)", soft: "var(--brand-soft)" };
   const who = (ev: CalEvent) => (ev.person_id === me.id ? me : ev.person_id === partner.id ? partner : null);
-  const [y, m] = month.split("-").map(Number);
-  const dayList = occ.get(day) ?? [];
   const newEvent = () =>
-    setEditing({ start_date: day, end_date: day, all_day: true, kind: "etkinlik", repeat: "none", repeat_days: [], person_id: null, vibe_color: null, vibe_pattern: null });
-
-  if (look)
-    return (
-      <>
-        <CalendarLook
-          look={look}
-          shown={shown}
-          occ={occ}
-          cells={cells}
-          month={month}
-          setMonth={setMonth}
-          day={day}
-          setDay={setDay}
-          today={today}
-          me={me}
-          partner={partner}
-          filter={filter}
-          setFilter={setFilter}
-          onEdit={setEditing}
-          onNew={newEvent}
-          colorOf={colorOf}
-          who={who}
-        />
-        {editing && <EventSheet ev={editing} me={me} partner={partner} onClose={() => setEditing(null)} />}
-      </>
-    );
+    setEditing({
+      start_date: day,
+      end_date: day,
+      all_day: true,
+      kind: "etkinlik",
+      repeat: "none",
+      repeat_days: [],
+      person_id: null,
+      vibe_color: null,
+      vibe_pattern: null,
+    });
 
   return (
-    <div>
-      <div className="card p-3">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <button className="btn bg-bg px-3 py-1.5 text-ink" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Önceki ay">
-            ‹
-          </button>
-          <button
-            className="font-serif text-lg"
-            onClick={() => {
-              setMonth(today.slice(0, 7));
-              setDay(today);
-            }}
-            title="Bugüne dön"
-          >
-            {MONTHS[m - 1]} {y}
-          </button>
-          <button className="btn bg-bg px-3 py-1.5 text-ink" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Sonraki ay">
-            ›
-          </button>
-        </div>
-        <div className="grid grid-cols-7 border-t border-l border-line/70 text-center">
-          {WEEKDAYS_SHORT.map((w) => (
-            <div key={w} className="border-r border-b border-line/70 py-1 text-[10.5px] font-semibold text-muted">
-              {w}
-            </div>
-          ))}
-          {cells.map((d) => {
-            const all = occ.get(d) ?? [];
-            const vibe = all.find((o) => o.ev.kind === "vibe")?.ev;
-            const list = all.filter((o) => o.ev.kind !== "vibe");
-            const inMonth = d.slice(0, 7) === month;
-            const sel = d === day;
-            return (
-              <button
-                key={d}
-                onClick={() => setDay(d)}
-                className={`relative flex min-h-[78px] flex-col items-stretch border-r border-b border-line/70 p-0.5 text-left ${sel && !vibe ? "bg-brand-soft" : ""} ${inMonth ? "" : "opacity-40"} ${sel ? "z-[1] ring-2 ring-brand ring-inset" : ""}`}
-                style={vibe ? { background: vibeBackground(vibe), color: "#fff" } : undefined}
-                aria-label={`${formatLong(d)}${vibe ? `, ${vibe.title}` : ""}${list.length ? `, ${list.length} etkinlik` : ""}`}
-                aria-pressed={sel}
-              >
-                <span
-                  className={`mx-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold ${
-                    d === today ? (vibe ? "bg-white text-ink" : "bg-brand text-on-brand") : ""
-                  }`}
-                >
-                  {Number(d.slice(8))}
-                </span>
-                {vibe && (
-                  <span className="mx-0.5 block truncate text-center text-[9.5px] leading-3 font-semibold drop-shadow-[0_1px_1px_rgb(0_0_0/0.35)]">
-                    {vibe.title}
-                  </span>
-                )}
-                <span className="mt-auto flex flex-col">
-                  {list.slice(0, vibe ? 2 : 3).map(({ ev, first }) => {
-                    const c = colorOf(ev);
-                    return (
-                      <span
-                        key={ev.id}
-                        className="mb-[2px] block truncate rounded-[4px] px-1 text-[9.5px] leading-[14px]"
-                        style={
-                          ev.kind === "calisma"
-                            ? { color: c.bg, boxShadow: `inset 2px 0 0 ${c.bg}`, background: vibe ? "rgb(255 255 255 / .9)" : c.soft }
-                            : { background: c.bg, color: "#fff", boxShadow: vibe ? "0 0 0 1px rgb(255 255 255 / .7)" : undefined }
-                        }
-                      >
-                        {first && !ev.all_day && ev.start_time ? `${shortTime(ev.start_time)} ` : ""}
-                        {ev.title}
-                      </span>
-                    );
-                  })}
-                  {list.length > (vibe ? 2 : 3) && <span className="text-[9.5px] leading-3 opacity-80">+{list.length - (vibe ? 2 : 3)}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2.5 flex flex-wrap gap-1.5 px-1">
-          {(
-            [
-              ["hepsi", "Hepsi"],
-              ["ben", me.name],
-              ["o", partner.name],
-              ["ortak", "Ortak"],
-              ["calisma", "Çalışma"],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setFilter(k)}
-              className={`chip px-2.5 py-1 ${filter === k ? "bg-brand text-on-brand" : "bg-bg text-muted"}`}
-            >
-              {k === "ben" && <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: me.bg }} />}
-              {k === "o" && <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: partner.bg }} />}
-              {k === "ortak" && <span className="mr-1 inline-block h-2 w-2 rounded-full bg-brand" />}
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-end justify-between px-1">
-        <h2 className="text-lg">{formatLong(day)}</h2>
-        <button
-          className="btn bg-brand px-3 py-1.5 text-sm text-on-brand"
-          onClick={() => setEditing({ start_date: day, end_date: day, all_day: true, kind: "etkinlik", repeat: "none", repeat_days: [], person_id: null, vibe_color: null, vibe_pattern: null })}
-        >
-          + Ekle
-        </button>
-      </div>
-      <div className="mt-2 space-y-2">
-        {dayList.length === 0 && <p className="card p-4 text-center text-sm text-muted">Bu gün boş.</p>}
-        {dayList.map(({ ev }) => {
-          const c = colorOf(ev);
-          const p = who(ev);
-          return (
-            <button key={ev.id} className="card flex w-full items-center gap-3 p-3 text-left" onClick={() => setEditing(ev)}>
-              {ev.kind === "vibe" ? (
-                <span className="h-10 w-10 shrink-0 self-center rounded-xl" style={{ background: vibeBackground(ev) }} />
-              ) : (
-                <span className="w-1 self-stretch rounded-full" style={{ background: c.bg }} />
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{ev.title}</span>
-                <span className="block text-xs text-muted">
-                  {timeText(ev)}
-                  {ev.kind === "calisma" ? " · çalışma" : ev.kind === "vibe" ? " · vibe" : ""}
-                  {ev.repeat !== "none" ? " · tekrarlı" : ""}
-                  {ev.end_date !== ev.start_date && ev.kind !== "vibe" ? ` · bitiş ${formatLong(ev.end_date).split(" ").slice(0, 2).join(" ")}` : ""}
-                  {ev.kind === "vibe" && ev.end_date !== ev.start_date && ev.repeat === "none" ? ` · ${formatLong(ev.start_date).split(" ").slice(0, 2).join(" ")} – ${formatLong(ev.end_date).split(" ").slice(0, 2).join(" ")}` : ""}
-                  {ev.remind ? " · ⏰" : ""}
-                </span>
-                {ev.notes && <span className="mt-0.5 block truncate text-xs text-muted">{ev.notes}</span>}
-              </span>
-              <span className="text-lg" title={p ? p.name : "İkimiz"}>
-                {p ? p.emoji : `${me.emoji}${partner.emoji}`}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
+    <>
+      <CalendarView
+        occ={occ}
+        cells={cells}
+        month={month}
+        setMonth={setMonth}
+        day={day}
+        setDay={setDay}
+        today={today}
+        me={me}
+        partner={partner}
+        filter={filter}
+        setFilter={setFilter}
+        onEdit={setEditing}
+        onNew={newEvent}
+        colorOf={colorOf}
+        who={who}
+      />
       {editing && <EventSheet ev={editing} me={me} partner={partner} onClose={() => setEditing(null)} />}
-    </div>
+    </>
   );
 }
 
 type Filter = "hepsi" | "ben" | "o" | "ortak" | "calisma";
 type Occ = Map<string, { ev: CalEvent; first: boolean }[]>;
 
-function CalendarLook({
-  look,
-  shown,
+function CalendarView({
   occ,
   cells,
   month,
@@ -250,8 +115,6 @@ function CalendarLook({
   colorOf,
   who,
 }: {
-  look: "1" | "2" | "3";
-  shown: CalEvent[];
   occ: Occ;
   cells: string[];
   month: string;
@@ -269,18 +132,19 @@ function CalendarLook({
   who: (ev: CalEvent) => Person | null;
 }) {
   const [y, m] = month.split("-").map(Number);
-  const [showMonth, setShowMonth] = useState(false);
-  // Şu anki saat çizgisi (sunucu saatiyle değil, telefonun saatiyle)
-  const [nowMin, setNowMin] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => {
-      const n = new Date();
-      setNowMin(n.getHours() * 60 + n.getMinutes());
-    };
-    tick();
-    const t = setInterval(tick, 60000);
-    return () => clearInterval(t);
-  }, []);
+  // Ay ızgarasında sola/sağa kaydırınca ay değişir
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const t0 = touch.current;
+    touch.current = null;
+    if (!t0) return;
+    const dx = e.changedTouches[0].clientX - t0.x;
+    const dy = e.changedTouches[0].clientY - t0.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) setMonth(shiftMonth(month, dx < 0 ? 1 : -1));
+  };
   const goToday = () => {
     setMonth(today.slice(0, 7));
     setDay(today);
@@ -314,12 +178,12 @@ function CalendarLook({
   );
 
   // Ay ızgarası: kenarlıksız yuvarlak günler, etkinlikler renkli noktalar
-  const grid = (compact: boolean) => (
-    <div data-noswipe>
+  const grid = (
+    <div data-noswipe onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-ink/50">
         {WEEKDAYS_SHORT.map((w) => (
           <div key={w} className="py-1">
-            {w.slice(0, compact ? 1 : 3)}
+            {w}
           </div>
         ))}
       </div>
@@ -335,7 +199,7 @@ function CalendarLook({
             <button
               key={d}
               onClick={() => pick(d)}
-              className={`relative flex flex-col items-center rounded-[0.9rem] pt-1.5 transition ${compact ? "h-11" : "h-[3.6rem]"} ${inMonth ? "" : "opacity-35"} ${
+              className={`relative flex flex-col items-center rounded-[0.9rem] pt-1.5 transition h-[3.6rem] ${inMonth ? "" : "opacity-35"} ${
                 sel ? "ring-2 ring-brand" : ""
               } ${!vibe && sel ? "bg-white/70" : !vibe ? "hover:bg-white/40" : ""}`}
               style={vibe ? { background: vibeBackground(vibe), color: "#fff" } : undefined}
@@ -349,7 +213,7 @@ function CalendarLook({
               >
                 {Number(d.slice(8))}
               </span>
-              {!compact && vibe && (
+              {vibe && (
                 <span className="mt-0.5 max-w-full truncate px-1 text-[9px] leading-3 font-semibold drop-shadow-[0_1px_1px_rgb(0_0_0/0.35)]">{vibe.title}</span>
               )}
               <span className="absolute bottom-1.5 flex gap-[3px]">
@@ -378,10 +242,18 @@ function CalendarLook({
           Bugün
         </button>
       )}
-      <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Önceki ay">
+      <button
+        className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg"
+        onClick={() => setMonth(shiftMonth(month, -1))}
+        aria-label="Önceki ay"
+      >
         ‹
       </button>
-      <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Sonraki ay">
+      <button
+        className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg"
+        onClick={() => setMonth(shiftMonth(month, 1))}
+        aria-label="Sonraki ay"
+      >
         ›
       </button>
     </div>
@@ -431,166 +303,16 @@ function CalendarLook({
   );
   const empty = <p className="glass rounded-[1.2rem] p-4 text-center text-sm text-ink/60">Bu gün boş. Bir şey planlayın mı? 💫</p>;
 
-  // ---------------------------------------------------------------- 1: cam ay + gün ajandası
-  if (look === "1")
-    return (
-      <>
-        <div className="glass rounded-[1.7rem] p-3.5">
-          {header}
-          <div className="mt-3">{grid(false)}</div>
-          {filters}
-        </div>
-        {dayHead}
-        <div className="mt-2 space-y-2">{dayList.length ? dayList.map(eventRow) : empty}</div>
-      </>
-    );
-
-  // ---------------------------------------------------------------- 2: küçük ay + yaklaşanlar listesi
-  if (look === "2") {
-    const upto = addDays(day, 14);
-    // Çalışma saatleri her gün tekrarlanıp listeyi kalabalıklaştırmasın: sadece "Çalışma" filtresinde
-    const ahead = expand(filter === "calisma" ? shown : shown.filter((e) => e.kind !== "calisma"), day, upto);
-    const days = [...ahead.keys()].sort().filter((d) => (ahead.get(d) ?? []).length);
-    return (
-      <>
-        <div className="glass rounded-[1.7rem] p-3.5">
-          {header}
-          <div className="mt-2">{grid(true)}</div>
-          {filters}
-        </div>
-        <div className="mt-5 flex items-end justify-between px-1">
-          <h2 className="font-serif text-2xl">Yaklaşanlar</h2>
-          <button className="btn bg-brand px-3.5 py-2 text-sm text-on-brand" onClick={onNew}>
-            + Ekle
-          </button>
-        </div>
-        <div className="mt-2 space-y-3">
-          {days.length === 0 && empty}
-          {days.map((d) => (
-            <div key={d} className="flex gap-3">
-              <button onClick={() => pick(d)} className={`flex w-12 shrink-0 flex-col items-center self-start rounded-2xl py-2 ${d === today ? "bg-brand text-on-brand" : "glass"}`}>
-                <span className="text-[10px] font-semibold uppercase opacity-75">{WEEKDAYS_SHORT[weekday(d)]}</span>
-                <span className="font-serif text-xl leading-none">{Number(d.slice(8))}</span>
-                <span className="text-[10px] opacity-70">{MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}</span>
-              </button>
-              <div className="min-w-0 flex-1 space-y-2">{(ahead.get(d) ?? []).map(eventRow)}</div>
-            </div>
-          ))}
-        </div>
-      </>
-    );
-  }
-
-  // ---------------------------------------------------------------- 3: hafta şeridi + saatlik gün planı
-  const ws = addDays(day, -weekday(day));
-  const week = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
-  const weekOcc = expand(shown, week[0], week[6]);
-  const H0 = 7, H1 = 24, PX = 44;
-  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  const timed = dayList.filter(({ ev }) => !ev.all_day && ev.start_time && ev.kind !== "vibe");
-  const allDay = dayList.filter(({ ev }) => ev.all_day || !ev.start_time || ev.kind === "vibe");
-  // Çakışanlar yan yana
-  const cols: number[] = [];
-  const lanes: string[] = [];
-  timed.forEach(({ ev }, i) => {
-    const st = ev.start_time!;
-    let lane = lanes.findIndex((end) => end <= st);
-    if (lane < 0) lane = lanes.length;
-    lanes[lane] = ev.end_time ?? st;
-    cols[i] = lane;
-  });
-  const laneCount = Math.max(1, lanes.length);
+  // Cam ay + seçili günün ajandası
   return (
     <>
       <div className="glass rounded-[1.7rem] p-3.5">
-        <div className="flex items-center gap-2">
-          <button onClick={() => setShowMonth(!showMonth)} className="min-w-0 flex-1 text-left">
-            <span className="font-serif text-2xl">{MONTHS[Number(day.slice(5, 7)) - 1]}</span>{" "}
-            <span className="text-lg text-ink/50">{day.slice(0, 4)}</span> <span className="text-sm text-ink/50">{showMonth ? "▴" : "▾"}</span>
-          </button>
-          {day !== today && (
-            <button onClick={goToday} className="chip bg-white/60 px-2.5 py-1 text-ink/80">
-              Bugün
-            </button>
-          )}
-          <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => pick(addDays(day, -7))} aria-label="Önceki hafta">
-            ‹
-          </button>
-          <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => pick(addDays(day, 7))} aria-label="Sonraki hafta">
-            ›
-          </button>
-        </div>
-        {showMonth ? (
-          <div className="mt-2">{grid(true)}</div>
-        ) : (
-          <div className="mt-3 grid grid-cols-7 gap-1" data-noswipe>
-            {week.map((d) => {
-              const list = weekOcc.get(d) ?? [];
-              const vibe = list.find((o) => o.ev.kind === "vibe")?.ev;
-              const sel = d === day;
-              return (
-                <button
-                  key={d}
-                  onClick={() => pick(d)}
-                  className={`flex flex-col items-center rounded-2xl py-2 ${sel ? "bg-brand text-on-brand shadow-md" : vibe ? "text-white" : "bg-white/40"}`}
-                  style={!sel && vibe ? { background: vibeBackground(vibe) } : undefined}
-                >
-                  <span className="text-[10px] font-semibold uppercase opacity-75">{WEEKDAYS_SHORT[weekday(d)]}</span>
-                  <span className={`font-serif text-lg leading-tight ${d === today && !sel ? "underline decoration-2 underline-offset-4" : ""}`}>{Number(d.slice(8))}</span>
-                  <span className="mt-0.5 flex h-1.5 gap-[2px]">
-                    {list
-                      .filter((o) => o.ev.kind !== "vibe")
-                      .slice(0, 3)
-                      .map(({ ev }) => (
-                        <span key={ev.id} className="h-1.5 w-1.5 rounded-full" style={{ background: sel || vibe ? "#fff" : colorOf(ev).bg }} />
-                      ))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {header}
+        <div className="mt-3">{grid}</div>
         {filters}
       </div>
       {dayHead}
-      {allDay.length > 0 && <div className="mt-2 space-y-2">{allDay.map(eventRow)}</div>}
-      <div className="glass relative mt-2 overflow-hidden rounded-[1.4rem] py-2 pr-2" style={{ height: (H1 - H0) * PX + 16 }}>
-        {Array.from({ length: H1 - H0 + 1 }, (_, i) => (
-          <div key={i} className="absolute right-2 left-0 flex items-center gap-2" style={{ top: 8 + i * PX - 7 }}>
-            <span className="w-11 text-right text-[10px] font-semibold text-ink/45">{String(H0 + i).padStart(2, "0")}:00</span>
-            <span className="h-px flex-1 bg-ink/10" />
-          </div>
-        ))}
-        {day === today && nowMin !== null && nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
-          <div className="absolute right-2 left-12 z-[2] flex items-center" style={{ top: 8 + ((nowMin - H0 * 60) / 60) * PX }}>
-            <span className="h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-danger" />
-            <span className="h-[2px] flex-1 bg-danger" />
-          </div>
-        )}
-        {timed.map(({ ev }, i) => {
-          const st = Math.max(toMin(ev.start_time!), H0 * 60);
-          const en = Math.min(ev.end_time ? toMin(ev.end_time) : st + 60, H1 * 60);
-          const c = colorOf(ev);
-          const w = `calc((100% - 3.5rem) / ${laneCount})`;
-          return (
-            <button
-              key={ev.id}
-              onClick={() => onEdit(ev)}
-              className="absolute z-[1] overflow-hidden rounded-xl px-2 py-1 text-left text-white shadow-sm"
-              style={{
-                top: 8 + ((st - H0 * 60) / 60) * PX,
-                height: Math.max(26, ((en - st) / 60) * PX - 3),
-                left: `calc(3.25rem + ${w} * ${cols[i]})`,
-                width: `calc(${w} - 4px)`,
-                background: ev.kind === "calisma" ? `color-mix(in srgb, ${c.bg} 55%, transparent)` : c.bg,
-              }}
-            >
-              <span className="block truncate text-xs font-semibold">{ev.title}</span>
-              <span className="block truncate text-[10px] opacity-85">{timeText(ev)}</span>
-            </button>
-          );
-        })}
-      </div>
+      <div className="mt-2 space-y-2">{dayList.length ? dayList.map(eventRow) : empty}</div>
     </>
   );
 }
@@ -636,10 +358,7 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
   return (
     <Portal>
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose} role="dialog" aria-modal="true">
-        <div
-          className="safe-bottom max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-bg p-4"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="safe-bottom max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-bg p-4" onClick={(e) => e.stopPropagation()}>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-xl">{ev.id ? "Düzenle" : v.kind === "calisma" ? "Çalışma saati ekle" : v.kind === "vibe" ? "Vibe ekle" : "Etkinlik ekle"}</h2>
             <button onClick={onClose} className="rounded-full p-1 text-muted" aria-label="Kapat">
@@ -653,13 +372,30 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
               </button>
               <button
                 className={seg(v.kind === "calisma")}
-                onClick={() => setV((s) => ({ ...s, kind: "calisma", all_day: false, repeat: s.repeat === "none" ? "weekly" : s.repeat, repeat_days: s.repeat_days.length > 1 ? s.repeat_days : [0, 1, 2, 3, 4], title: s.title || "İş" }))}
+                onClick={() =>
+                  setV((s) => ({
+                    ...s,
+                    kind: "calisma",
+                    all_day: false,
+                    repeat: s.repeat === "none" ? "weekly" : s.repeat,
+                    repeat_days: s.repeat_days.length > 1 ? s.repeat_days : [0, 1, 2, 3, 4],
+                    title: s.title || "İş",
+                  }))
+                }
               >
                 Çalışma
               </button>
               <button
                 className={seg(v.kind === "vibe")}
-                onClick={() => setV((s) => ({ ...s, kind: "vibe", who: "both", repeat: s.kind === "calisma" ? "none" : s.repeat, title: s.kind === "calisma" && s.title === "İş" ? "" : s.title }))}
+                onClick={() =>
+                  setV((s) => ({
+                    ...s,
+                    kind: "vibe",
+                    who: "both",
+                    repeat: s.kind === "calisma" ? "none" : s.repeat,
+                    title: s.kind === "calisma" && s.title === "İş" ? "" : s.title,
+                  }))
+                }
               >
                 Vibe
               </button>
@@ -673,7 +409,9 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
                   >
                     {v.title.slice(0, 8)}
                   </span>
-                  <p className="text-xs text-muted">Seçtiğin renk ve desen takvimde bu günlerin kutusunu tamamen kaplar; diğer etkinlikler kutunun altında görünür.</p>
+                  <p className="text-xs text-muted">
+                    Seçtiğin renk ve desen takvimde bu günlerin kutusunu tamamen kaplar; diğer etkinlikler kutunun altında görünür.
+                  </p>
                 </div>
                 <div className="text-xs font-semibold text-muted">Renk (temalardan)</div>
                 <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Renk">
@@ -712,7 +450,20 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
                 </div>
               </div>
             )}
-            <input className="input" value={v.title} onChange={(e) => set("title", e.target.value)} placeholder={v.kind === "calisma" ? "Örn: İş, Vardiya, Ders" : v.kind === "vibe" ? "Örn: Sevgili date'i 💕, Hafta sonu kaçamağı" : "Örn: Doktor, Yemek, Konser"} maxLength={80} aria-label="Başlık" />
+            <input
+              className="input"
+              value={v.title}
+              onChange={(e) => set("title", e.target.value)}
+              placeholder={
+                v.kind === "calisma"
+                  ? "Örn: İş, Vardiya, Ders"
+                  : v.kind === "vibe"
+                    ? "Örn: Sevgili date'i 💕, Hafta sonu kaçamağı"
+                    : "Örn: Doktor, Yemek, Konser"
+              }
+              maxLength={80}
+              aria-label="Başlık"
+            />
             <div className="flex gap-1 rounded-2xl bg-line/60 p-1">
               {(
                 [
@@ -729,11 +480,22 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs font-semibold text-muted">
                 Başlangıç
-                <input type="date" className="input mt-1 px-2 py-2 text-sm" value={v.start_date} onChange={(e) => setV((s) => ({ ...s, start_date: e.target.value, end_date: s.end_date < e.target.value ? e.target.value : s.end_date }))} />
+                <input
+                  type="date"
+                  className="input mt-1 px-2 py-2 text-sm"
+                  value={v.start_date}
+                  onChange={(e) => setV((s) => ({ ...s, start_date: e.target.value, end_date: s.end_date < e.target.value ? e.target.value : s.end_date }))}
+                />
               </label>
               <label className="text-xs font-semibold text-muted">
                 {v.kind === "vibe" ? "Bitiş (bu güne kadar boyanır)" : "Bitiş"}
-                <input type="date" className="input mt-1 px-2 py-2 text-sm" value={v.end_date} min={v.start_date} onChange={(e) => set("end_date", e.target.value)} />
+                <input
+                  type="date"
+                  className="input mt-1 px-2 py-2 text-sm"
+                  value={v.end_date}
+                  min={v.start_date}
+                  onChange={(e) => set("end_date", e.target.value)}
+                />
               </label>
             </div>
             <label className="flex items-center gap-2 text-sm">
@@ -787,13 +549,23 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
               {v.repeat !== "none" && (
                 <label className="mt-2 block text-xs font-semibold text-muted">
                   Tekrar şu tarihe kadar (boş: hep)
-                  <input type="date" className="input mt-1 px-2 py-2 text-sm" value={v.repeat_until} min={v.start_date} onChange={(e) => set("repeat_until", e.target.value)} />
+                  <input
+                    type="date"
+                    className="input mt-1 px-2 py-2 text-sm"
+                    value={v.repeat_until}
+                    min={v.start_date}
+                    onChange={(e) => set("repeat_until", e.target.value)}
+                  />
                 </label>
               )}
             </div>
             <label className="block text-xs font-semibold text-muted">
               Hatırlatma
-              <select className="input mt-1 px-2 py-2 text-sm" value={v.remind ?? ""} onChange={(e) => set("remind", e.target.value ? Number(e.target.value) : null)}>
+              <select
+                className="input mt-1 px-2 py-2 text-sm"
+                value={v.remind ?? ""}
+                onChange={(e) => set("remind", e.target.value ? Number(e.target.value) : null)}
+              >
                 <option value="">Yok</option>
                 <option value="15">15 dakika önce</option>
                 <option value="30">30 dakika önce</option>
@@ -802,7 +574,14 @@ function EventSheet({ ev, me, partner, onClose }: { ev: Partial<CalEvent>; me: P
                 <option value="1440">1 gün önce</option>
               </select>
             </label>
-            <textarea className="input min-h-16 text-sm" value={v.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Not (isteğe bağlı)" maxLength={500} aria-label="Not" />
+            <textarea
+              className="input min-h-16 text-sm"
+              value={v.notes}
+              onChange={(e) => set("notes", e.target.value)}
+              placeholder="Not (isteğe bağlı)"
+              maxLength={500}
+              aria-label="Not"
+            />
             {err && <p className="text-sm font-semibold text-danger">{err}</p>}
             <div className="flex gap-2">
               {ev.id && (
