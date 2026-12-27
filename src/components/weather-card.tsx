@@ -26,7 +26,7 @@ function kindOf(code: number): Kind {
 
 const TEXT: Record<Kind, string> = {
   clear: "Açık",
-  partly: "Parçalı bulutlu",
+  partly: "Az bulutlu",
   cloudy: "Bulutlu",
   fog: "Sisli",
   rain: "Yağmurlu",
@@ -34,27 +34,75 @@ const TEXT: Record<Kind, string> = {
   storm: "Fırtınalı",
 };
 
-function emojiOf(k: Kind, day: boolean) {
-  return { clear: day ? "☀️" : "🌙", partly: day ? "⛅" : "☁️", cloudy: "☁️", fog: "🌫️", rain: "🌧️", snow: "❄️", storm: "⛈️" }[k];
+const ln = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+/** İnce çizgi hava simgeleri */
+function WIcon({ k, day, size = 18 }: { k: Kind; day: boolean; size?: number }) {
+  const cloud = <path {...ln} d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.2 9.1 4.5 4.5 0 0 0 7 18z" />;
+  const body =
+    k === "clear" ? (
+      day ? (
+        <>
+          <circle {...ln} cx="12" cy="12" r="4" />
+          <path {...ln} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+        </>
+      ) : (
+        <path {...ln} d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />
+      )
+    ) : k === "partly" ? (
+      <>
+        <path {...ln} d="M9.5 6.2A4 4 0 0 1 15.8 9" />
+        <path {...ln} d="M9 3.5v1M4.5 8H5.5M5.8 4.8l.7.7" />
+        <path {...ln} d="M8 20h9a3.5 3.5 0 0 0 .5-6.96A4.8 4.8 0 0 0 8.3 12.2 3.9 3.9 0 0 0 8 20z" />
+      </>
+    ) : k === "cloudy" ? (
+      cloud
+    ) : k === "fog" ? (
+      <path {...ln} d="M4 9h16M6 13h12M4 17h16" />
+    ) : k === "snow" ? (
+      <path {...ln} d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5" />
+    ) : k === "storm" ? (
+      <>
+        <path {...ln} d="M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.2 6.1 4.5 4.5 0 0 0 7 15z" />
+        <path {...ln} d="m12.5 15-2 4h3l-2 3" />
+      </>
+    ) : (
+      <>
+        <path {...ln} d="M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.2 6.1 4.5 4.5 0 0 0 7 15z" />
+        <path {...ln} d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5" />
+      </>
+    );
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className="shrink-0">
+      {body}
+    </svg>
+  );
 }
 
-/** Kartın arka planı: havaya ve gündüz/geceye göre */
-function backgroundOf(k: Kind, day: boolean) {
-  if (!day) {
-    if (k === "clear") return "linear-gradient(160deg,#1d2b53 0%,#3b3f7a 60%,#6b5b95 100%)";
-    if (k === "snow") return "linear-gradient(160deg,#3a4a6b,#7d8fb3)";
-    if (k === "rain" || k === "storm") return "linear-gradient(160deg,#1f2937,#374a5e)";
-    return "linear-gradient(160deg,#2b3242,#4b5568)";
-  }
-  return {
-    clear: "linear-gradient(160deg,#4fa3e8 0%,#7cc3f0 55%,#ffd88a 100%)",
-    partly: "linear-gradient(160deg,#5c9bd6 0%,#9cc3e4 60%,#e9eef3 100%)",
-    cloudy: "linear-gradient(160deg,#8a9bb0,#c3ccd8)",
-    fog: "linear-gradient(160deg,#a9b1ba,#dfe3e7)",
-    rain: "linear-gradient(160deg,#4b6078,#7f93a8)",
-    snow: "linear-gradient(160deg,#a8c6e6,#eef5fc)",
-    storm: "linear-gradient(160deg,#3b3355,#6a5f86)",
-  }[k];
+/** Kartın arkasında havaya uygun hafif efekt (renkli arka plan yok, sadece ışık ve doku) */
+function Effect({ k, day }: { k: Kind; day: boolean }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+      {k === "clear" && day && <span className="wx-sun" />}
+      {k === "clear" && !day && (
+        <>
+          <span className="wx-moon" />
+          <span className="wx-stars" />
+        </>
+      )}
+      {(k === "partly" || k === "cloudy") && (
+        <>
+          {k === "partly" && day && <span className="wx-sun wx-sun-soft" />}
+          <span className="wx-cloud" />
+          <span className="wx-cloud wx-cloud-2" />
+        </>
+      )}
+      {k === "fog" && <span className="wx-fog" />}
+      {(k === "rain" || k === "storm") && <span className="weather-rain" />}
+      {k === "storm" && <span className="wx-flash" />}
+      {k === "snow" && <span className="weather-snow" />}
+    </span>
+  );
 }
 
 async function fetchWeather(c: Coords): Promise<Weather> {
@@ -93,7 +141,19 @@ function askPosition(): Promise<Coords | null> {
   });
 }
 
-export default function WeatherCard({ dayNum, monthName, weekdayName, hint }: { dayNum: number; monthName: string; weekdayName: string; hint: Coords | null }) {
+export default function WeatherCard({
+  dayNum,
+  monthName,
+  weekdayName,
+  hint,
+  look,
+}: {
+  dayNum: number;
+  monthName: string;
+  weekdayName: string;
+  hint: Coords | null;
+  look?: string;
+}) {
   const [w, setW] = useState<Weather | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -126,40 +186,64 @@ export default function WeatherCard({ dayNum, monthName, weekdayName, hint }: { 
 
   const k = w ? kindOf(w.code) : null;
   const day = w?.day ?? true;
-  const light = !!k && day && (k === "snow" || k === "fog" || k === "partly");
-  return (
-    <div
-      className={`relative w-[8.6rem] shrink-0 overflow-hidden rounded-[1.4rem] border border-white/30 p-3 shadow-[0_10px_24px_-10px_rgb(0_0_0/0.45)] ${light ? "text-[#2a3340]" : "text-white"}`}
-      style={{ background: k ? backgroundOf(k, day) : "rgb(255 255 255 / 0.14)", backdropFilter: k ? undefined : "blur(12px)" }}
-      aria-label={`${dayNum} ${monthName} ${weekdayName}${w && k ? `, ${TEXT[k]}, ${w.temp} derece` : ""}`}
-    >
-      {k === "rain" || k === "storm" ? <span aria-hidden className="weather-rain" /> : null}
-      {k === "snow" ? <span aria-hidden className="weather-snow" /> : null}
-      <span aria-hidden className="pointer-events-none absolute top-2 right-2 text-[34px] leading-none drop-shadow-[0_4px_8px_rgb(0_0_0/0.15)]">
-        {k ? emojiOf(k, day) : ""}
+  const label = `${dayNum} ${monthName} ${weekdayName}${w && k ? `, ${TEXT[k]}, ${w.temp} derece` : ""}`;
+  const weatherLine =
+    w && k ? (
+      <span className="flex items-center gap-1.5">
+        <WIcon k={k} day={day} size={17} />
+        <span className="text-[15px] font-semibold">{w.temp}°</span>
+        <span className="truncate text-[12px] opacity-80">{TEXT[k]}</span>
       </span>
-      <div className="relative">
-        <div className="font-serif text-[2.1rem] leading-none">{dayNum}</div>
-        <div className="mt-1 text-[12px] leading-tight font-semibold opacity-90">
-          {monthName}
-          <br />
-          {weekdayName}
-        </div>
-        <div className="mt-2 flex items-baseline gap-1.5 border-t border-current/20 pt-1.5">
-          {w && k ? (
-            <>
-              <span className="text-lg leading-none font-bold">{w.temp}°</span>
-              <span className="truncate text-[11px] font-semibold opacity-85">{TEXT[k]}</span>
-            </>
-          ) : (
-            <span className="text-[11px] font-semibold opacity-75">{failed ? "Hava bilgisi yok" : "Hava durumu…"}</span>
-          )}
-        </div>
-        {w && (
-          <div className="text-[10px] font-semibold opacity-75">
-            ↑ {w.max}° · ↓ {w.min}°
-          </div>
+    ) : (
+      <span className="text-[12px] opacity-70">{failed ? "Hava bilgisi yok" : "Hava durumu…"}</span>
+    );
+  const glass = "border border-white/25 bg-white/[0.12] shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_30px_-12px_rgb(0_0_0/0.4)] backdrop-blur-md";
+
+  // 2: kutusuz, sağa yaslı yazı; efekt yazının arkasında hafifçe parlar
+  if (look === "2")
+    return (
+      <div className="relative w-[8.4rem] shrink-0 py-2 pr-1 text-right text-white" aria-label={label}>
+        {k && (
+          <span className="absolute -inset-x-3 -inset-y-2 [mask-image:radial-gradient(closest-side,black,transparent)]">
+            <Effect k={k} day={day} />
+          </span>
         )}
+        <div className="relative">
+          <div className="text-[12px] font-semibold tracking-[0.18em] uppercase opacity-75">{weekdayName}</div>
+          <div className="mt-0.5 text-[22px] leading-tight font-medium">
+            {dayNum} {monthName}
+          </div>
+          <div className="mt-1.5 flex justify-end">{weatherLine}</div>
+        </div>
+      </div>
+    );
+
+  // 3: cam kapsül, büyük gün adı
+  if (look === "3")
+    return (
+      <div className={`relative w-[8.8rem] shrink-0 overflow-hidden rounded-[1.6rem] px-3.5 py-3 text-white ${glass}`} aria-label={label}>
+        {k && <Effect k={k} day={day} />}
+        <div className="relative">
+          <div className="text-[24px] leading-none font-light">{weekdayName}</div>
+          <div className="mt-1 text-[13px] font-medium opacity-80">
+            {dayNum} {monthName}
+          </div>
+          <div className="mt-3">{weatherLine}</div>
+        </div>
+      </div>
+    );
+
+  // 1 (varsayılan): cam kart
+  return (
+    <div className={`relative w-[8.6rem] shrink-0 overflow-hidden rounded-[1.4rem] p-3 text-white ${glass}`} aria-label={label}>
+      {k && <Effect k={k} day={day} />}
+      <div className="relative">
+        <div className="text-[11px] font-semibold tracking-[0.16em] uppercase opacity-70">{weekdayName}</div>
+        <div className="mt-1 flex items-baseline gap-1.5">
+          <span className="text-[30px] leading-none font-semibold tracking-tight">{dayNum}</span>
+          <span className="text-[14px] font-medium opacity-85">{monthName}</span>
+        </div>
+        <div className="mt-2.5 border-t border-white/20 pt-2">{weatherLine}</div>
       </div>
     </div>
   );
