@@ -30,11 +30,11 @@ function km(m: number) {
 
 export const metadata = { title: "Biz — Two Of Us" };
 
-type Variant = "a" | "b" | "c" | "now";
+type Variant = "1" | "2" | "3" | "4" | "now";
 
 export default async function UsPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   const vq = (await searchParams).v;
-  const v: Variant = vq === "a" || vq === "b" || vq === "c" ? vq : "now";
+  const v: Variant = vq === "1" || vq === "2" || vq === "3" || vq === "4" ? vq : "now";
   const { me, partner } = await requireUser();
   const today = todayStr();
   const week = weekStart(today);
@@ -60,71 +60,63 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
   const openDreams = dreams.filter((d) => !d.done_at).length;
   const owned = (pid: number) => new Map(badgeRows.filter((b) => b.profile_id === pid).map((b) => [b.badge_id, b.earned_at]));
 
-  const tiles: { href: string; icon: IconName; label: string; sub: string; tone: string }[] = [
-    { href: "/liste", icon: "cart", label: "Alışveriş", sub: shopCount ? `${shopCount} ürün` : "Liste boş", tone: "sage" },
-    { href: "/hayaller", icon: "star", label: "Hayaller", sub: `${openDreams} sırada`, tone: "xp" },
-    { href: "/anilar", icon: "calendar", label: "Anılar", sub: "Günler", tone: "rose" },
-    { href: "/sorular", icon: "question", label: "Sorular", sub: "Arşiv & ekle", tone: "ice" },
-    { href: "/sensiz", icon: "mail", label: "Sensiz", sub: unseenM.count ? `${unseenM.count} yeni` : "Paylaş", tone: "brand" },
-    { href: "/istatistik", icon: "chart", label: "İstatistik", sub: "30 gün", tone: "accent" },
+  const earned = (pid: number) => owned(pid).size;
+  const locText = partnerLoc
+    ? `${locAgo(partnerLoc.updatedAt)}${myLoc ? ` · ${km(distanceMeters(myLoc, partnerLoc))}` : ""}`
+    : mySharing ? "Açık" : "Kapalı";
+  const partnerSong = songs.find((x) => x.profile_id === partner.id);
+  const answered = question.answers.some((a) => a.profile_id === me.id);
+
+  type Cat = { href: string; icon: IconName; emoji: string; label: string; sub: string; tone: string };
+  const cats: Cat[] = [
+    { href: "/sorular", icon: "question", emoji: "❓", label: "Günün sorusu", sub: answered ? "Cevapladın" : "Cevapla", tone: "var(--ice)" },
+    { href: "/sarkilar", icon: "music", emoji: "🎵", label: "Şarkı", sub: partnerSong ? partnerSong.title : "Paylaş", tone: "var(--rose)" },
+    { href: "/sensiz", icon: "mail", emoji: "💌", label: "Sensiz", sub: unseenM.count ? `${unseenM.count} yeni` : "Paylaş", tone: "var(--brand)" },
+    { href: "/liste", icon: "cart", emoji: "🛒", label: "Alışveriş", sub: shopCount ? `${shopCount} ürün` : "Liste boş", tone: "var(--sage)" },
+    { href: "/hayaller", icon: "star", emoji: "✨", label: "Hayaller", sub: `${openDreams} sırada`, tone: "var(--xp)" },
+    { href: "/anilar", icon: "calendar", emoji: "📸", label: "Anılar", sub: "Günler", tone: "var(--accent)" },
+    { href: "/konum", icon: "pin", emoji: "📍", label: "Konum", sub: locText, tone: "var(--ice)" },
+    { href: "#rozetler", icon: "star", emoji: "🏅", label: "Rozetler", sub: `${earned(me.id) + earned(partner.id)} kazanıldı`, tone: "var(--xp)" },
+    { href: "/istatistik", icon: "chart", emoji: "📊", label: "İstatistik", sub: "30 gün", tone: "var(--sage)" },
   ];
-  const toneBg: Record<string, string> = {
-    sage: "var(--sage)", xp: "var(--xp)", rose: "var(--rose)", ice: "var(--ice)", brand: "var(--brand)", accent: "var(--accent)",
-  };
-  const toneSoft: Record<string, string> = {
-    sage: "var(--sage-soft)", xp: "var(--xp-soft)", rose: "var(--rose-soft)", ice: "var(--ice-soft)", brand: "var(--brand-soft)",
-    accent: "color-mix(in srgb, var(--accent) 16%, var(--surface))",
-  };
-  const earnedCount = (pid: number) => owned(pid).size;
-  const goalPct = Math.min(100, Math.round((progress.total / Math.max(1, target)) * 100));
 
-  // Kazanılan rozetler büyük, kilitliler tek satırda katlanır
-  const badgesCompact = (
-    <>
-      {[me, partner].map((p) => {
-        const mine = owned(p.id);
-        const got = BADGES.filter((b) => mine.has(b.id));
-        const locked = BADGES.filter((b) => !mine.has(b.id));
-        return (
-          <section key={p.id}>
-            <SectionTitle right={<span className="text-sm font-bold text-muted">{mine.size}/{BADGES.length}</span>}>
-              {p.emoji} {p.id === me.id ? "Rozetlerin" : `${p.name} rozetleri`}
-            </SectionTitle>
-            <div className="card p-3">
-              <div className="flex flex-wrap gap-2">
-                {got.length ? (
-                  got.map((b) => (
-                    <span key={b.id} className="flex items-center gap-1.5 rounded-full bg-xp-soft py-1.5 pr-3 pl-2 text-sm font-black text-xp-ink" title={b.description}>
-                      <span className="text-xl">{b.emoji}</span>
-                      {b.name}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-sm font-semibold text-muted">Henüz rozet yok</span>
-                )}
-              </div>
-              <details className="group mt-2">
-                <summary className="cursor-pointer list-none text-sm font-extrabold text-brand">
-                  🔒 {locked.length} rozet daha <span className="group-open:hidden">· göster</span>
-                  <span className="hidden group-open:inline">· gizle</span>
-                </summary>
-                <ul className="mt-2 space-y-1.5">
-                  {locked.map((b) => (
-                    <li key={b.id} className="flex items-center gap-2 text-sm">
-                      <span className="text-lg opacity-40 grayscale">{b.emoji}</span>
-                      <span className="font-extrabold">{b.name}</span>
-                      <span className="text-xs font-semibold text-muted">· {b.description}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </div>
-          </section>
-        );
-      })}
-    </>
+  // Karşılaştırma ölçüleri
+  const [A, Bp] = people;
+  const metrics: { label: string; emoji: string; a: number; b: number; fmt?: (n: number) => string }[] = [
+    { label: "Bugün", emoji: "✅", a: A.todayCount.done, b: Bp.todayCount.done },
+    { label: "Seri", emoji: "🔥", a: A.streak, b: Bp.streak },
+    { label: "Havuç", emoji: "🥕", a: A.xp, b: Bp.xp },
+    { label: "Bu hafta ortak", emoji: "💞", a: progress.byProfile.get(A.profile.id) ?? 0, b: progress.byProfile.get(Bp.profile.id) ?? 0 },
+    { label: "Rozet", emoji: "🏅", a: earned(A.profile.id), b: earned(Bp.profile.id) },
+  ];
+  const cA = colorOf(A.profile.color), cB = colorOf(Bp.profile.color);
+  const goalLine = reached ? "Haftalık hedef tamam 🎉" : `Haftalık ortak hedef ${progress.total}/${target} 🥕`;
+
+  // Cam kart sınıfları
+  const glassDark = "border border-white/25 bg-white/12 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_8px_24px_rgba(0,0,0,.18)]";
+  const glassLight = "border border-white/60 bg-white/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_8px_24px_rgba(60,40,30,.10)]";
+
+  const badgesSection = (
+    <section id="rozetler" className="scroll-mt-24">
+      <SectionTitle>🏅 Rozetler</SectionTitle>
+      <div className="card p-4">
+        <ul className="space-y-2">
+          {BADGES.map((b) => {
+            const who = [me, partner].filter((p) => owned(p.id).has(b.id));
+            return (
+              <li key={b.id} className="flex items-center gap-2 text-sm">
+                <span className={`text-xl ${who.length ? "" : "opacity-35 grayscale"}`}>{b.emoji}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-extrabold">{b.name}</span> <span className="text-xs font-semibold text-muted">· {b.description}</span>
+                </span>
+                <span className="text-sm">{who.map((p) => p.emoji).join(" ")}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
   );
-
   const howItWorks = (
     <details className="card mt-6 p-4 text-sm font-semibold text-muted">
       <summary className="cursor-pointer list-none font-black text-ink">Nasıl çalışır? ›</summary>
@@ -137,246 +129,243 @@ export default async function UsPage({ searchParams }: { searchParams: Promise<{
       </ul>
     </details>
   );
+  const hero = <Hero title="Biz" desc={<>{me.name} & {partner.name} · ortak köşeniz</>} />;
+  const photoBg = { background: "linear-gradient(rgba(20,12,10,.35), rgba(20,12,10,.55)), var(--hero-photo) center / cover" };
 
-  const questionSong = (
-    <>
-      <section id="soru" className="scroll-mt-24">
-        <SectionTitle right={<Link href="/sorular" className="text-sm font-extrabold text-brand">Arşiv</Link>}>
-          ❓ Günün sorusu
-        </SectionTitle>
-        <QuestionCard
-          q={question}
-          me={{ id: me.id, name: me.name, emoji: me.emoji }}
-          partner={{ id: partner.id, name: partner.name, emoji: partner.emoji }}
-        />
-      </section>
-      <section id="sarki" className="scroll-mt-24">
-        <SectionTitle right={<Link href="/sarkilar" className="text-sm font-extrabold text-brand">Arşiv</Link>}>
-          🎵 Günün şarkısı
-        </SectionTitle>
-        <SongCard
-          mine={songs.find((x) => x.profile_id === me.id) ?? null}
-          theirs={songs.find((x) => x.profile_id === partner.id) ?? null}
-          partner={{ name: partner.name, emoji: partner.emoji }}
-        />
-      </section>
-    </>
-  );
-
-  const locText = partnerLoc
-    ? `${partner.name} · ${locAgo(partnerLoc.updatedAt)}${myLoc ? ` · ${km(distanceMeters(myLoc, partnerLoc))}` : ""}`
-    : `Konum${mySharing ? "" : " · paylaşım kapalı"}`;
-
-  // ---------------------------------------------------------------- A: renkli kutular
-  if (v === "a")
+  // ---------------------------------------------------------------- 1: fotoğraf üstünde cam, aynalı çubuklar
+  if (v === "1")
     return (
       <>
-        <Hero title="Biz" desc={<>{me.name} & {partner.name} · ortak köşeniz</>} />
-        <nav aria-label="Birlikte" className="mt-1 grid grid-cols-3 gap-2">
-          {tiles.map((t) => (
-            <Link key={t.href} href={t.href} className="flex flex-col items-start rounded-[1.3rem] p-3" style={{ background: toneSoft[t.tone] }}>
-              <span className="grid h-10 w-10 place-items-center rounded-full text-white" style={{ background: toneBg[t.tone] }}>
-                <Icon name={t.icon} size={20} strokeWidth={2} />
-              </span>
-              <span className="mt-2 text-[15px] font-black text-ink">{t.label}</span>
-              <span className="text-xs font-bold text-ink/70">{t.sub}</span>
-            </Link>
-          ))}
-        </nav>
-        <Link href="/konum" className="mt-2 flex items-center gap-3 rounded-[1.3rem] p-3" style={{ background: toneSoft.ice }}>
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-ice text-white"><Icon name="pin" size={20} strokeWidth={2} /></span>
-          <span className="min-w-0 flex-1 truncate text-sm font-black text-ink">{locText}</span>
-          {mySharing && <span className="chip bg-sage text-white">Konumun açık</span>}
-          <span className="font-black text-ink">›</span>
-        </Link>
-        {questionSong}
-        <SectionTitle>🏆 Haftalık ortak hedef</SectionTitle>
-        <div className="card p-4">
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-baseline gap-1 font-black">
-                <span className="font-serif text-4xl">{progress.total}</span>
-                <span className="text-lg text-muted">/ {target} 🥕</span>
+        {hero}
+        <div className="-mx-1 overflow-hidden rounded-[1.8rem] p-3 text-white" style={photoBg}>
+          <div className={`rounded-[1.4rem] p-4 ${glassDark}`}>
+            <div className="flex items-center justify-between">
+              {[A, Bp].map((p, i) => (
+                <div key={p.profile.id} className={`flex items-center gap-2 ${i ? "flex-row-reverse text-right" : ""}`}>
+                  <Avatar emoji={p.profile.emoji} color={p.profile.color} size={46} ring />
+                  <div>
+                    <div className="font-black">{p.profile.name}</div>
+                    <div className="text-xs font-semibold text-white/75">Sv. {p.level.level} · {p.level.title}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 space-y-2.5">
+              {metrics.map((m) => {
+                const max = Math.max(1, m.a, m.b);
+                return (
+                  <div key={m.label}>
+                    <div className="mb-1 flex justify-between text-xs font-bold">
+                      <span className={m.a >= m.b && m.a ? "text-white" : "text-white/70"}>{m.a}</span>
+                      <span className="text-white/80">{m.emoji} {m.label}</span>
+                      <span className={m.b >= m.a && m.b ? "text-white" : "text-white/70"}>{m.b}</span>
+                    </div>
+                    <div className="flex gap-1">
+                      <div className="flex h-2 flex-1 justify-end overflow-hidden rounded-full bg-white/15">
+                        <div className="h-full rounded-full" style={{ width: `${(m.a / max) * 100}%`, background: cA.bg }} />
+                      </div>
+                      <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-white/15">
+                        <div className="h-full rounded-full" style={{ width: `${(m.b / max) * 100}%`, background: cB.bg }} />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 text-center text-xs font-bold text-white/80">{goalLine}</div>
+          </div>
+          <nav aria-label="Bölümler" className="mt-3 grid grid-cols-3 gap-2">
+            {cats.map((c) => (
+              <Link key={c.href} href={c.href} className={`flex flex-col items-center rounded-[1.2rem] px-1.5 py-3 text-center ${glassDark}`}>
+                <Icon name={c.icon} size={22} strokeWidth={1.8} />
+                <span className="mt-1.5 text-[13px] font-black">{c.label}</span>
+                <span className="w-full truncate text-[11px] font-semibold text-white/70">{c.sub}</span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {badgesSection}
+        {howItWorks}
+      </>
+    );
+
+  // ---------------------------------------------------------------- 2: açık cam, renkli lekeler, skor tablosu
+  if (v === "2")
+    return (
+      <>
+        {hero}
+        <div className="relative -mx-4 overflow-hidden px-4 pt-1 pb-4">
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute -top-10 -left-16 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: cA.bg }} />
+            <div className="absolute top-24 -right-16 h-64 w-64 rounded-full opacity-60 blur-3xl" style={{ background: cB.bg }} />
+            <div className="absolute bottom-0 left-1/4 h-56 w-56 rounded-full opacity-45 blur-3xl" style={{ background: "var(--head)" }} />
+          </div>
+          <div className={`relative rounded-[1.6rem] p-4 ${glassLight}`}>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+              <div className="flex flex-col items-center">
+                <Avatar emoji={A.profile.emoji} color={A.profile.color} size={56} ring />
+                <div className="mt-1 font-black">{A.profile.name}</div>
+                <div className="text-[11px] font-extrabold" style={{ color: cA.dark }}>Sv. {A.level.level} · {A.level.title}</div>
               </div>
-              <div className="text-xs font-bold text-muted">
-                {formatShort(week)} – {formatShort(addDays(week, 6))} · {goalsDone} kez başardınız
+              <div className="font-serif text-2xl text-ink/50">&amp;</div>
+              <div className="flex flex-col items-center">
+                <Avatar emoji={Bp.profile.emoji} color={Bp.profile.color} size={56} ring />
+                <div className="mt-1 font-black">{Bp.profile.name}</div>
+                <div className="text-[11px] font-extrabold" style={{ color: cB.dark }}>Sv. {Bp.level.level} · {Bp.level.title}</div>
               </div>
             </div>
-            <GoalEditor target={target} />
-          </div>
-          <div className="mt-3">
-            <ProgressBar value={progress.total} max={target} color="var(--rose)" height={14} />
-          </div>
-          <p className="mt-2 text-sm font-semibold text-ink/80">
-            {reached ? "Bu haftanın hedefi tamam! İkinize de bonus havuç verildi 🎉" : `Hedefe ${target - progress.total} havuç kaldı · ulaşınca ikinize +50 🥕`}
-          </p>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {people.map((p) => {
-            const c = colorOf(p.profile.color);
-            return (
-              <div key={p.profile.id} className="overflow-hidden rounded-[1.4rem] bg-surface text-center shadow-[0_2px_0_var(--line)]">
-                <div className="h-10" style={{ background: c.bg }} />
-                <div className="-mt-7 flex justify-center">
-                  <Avatar emoji={p.profile.emoji} color={p.profile.color} size={56} ring />
+            <div className="mt-3 divide-y divide-white/70">
+              {metrics.map((m) => (
+                <div key={m.label} className="grid grid-cols-[1fr_auto_1fr] items-center py-1.5 text-center">
+                  <span className={`text-lg ${m.a > m.b ? "font-black" : "font-semibold text-ink/60"}`} style={m.a > m.b ? { color: cA.dark } : undefined}>{m.a}</span>
+                  <span className="min-w-28 text-xs font-bold text-ink/70">{m.emoji} {m.label}</span>
+                  <span className={`text-lg ${m.b > m.a ? "font-black" : "font-semibold text-ink/60"}`} style={m.b > m.a ? { color: cB.dark } : undefined}>{m.b}</span>
                 </div>
-                <div className="px-3 pb-3">
-                  <div className="mt-1 font-black">{p.profile.name}</div>
-                  <div className="text-xs font-extrabold" style={{ color: c.dark }}>Seviye {p.level.level} · {p.level.title}</div>
-                  <div className="mt-2"><ProgressBar value={p.level.intoLevel} max={p.level.needed} color={c.bg} height={8} /></div>
-                  <div className="mt-2 flex items-center justify-center gap-3 text-sm">
-                    <Flame streak={p.streak} lit={p.todayDone} size={16} />
-                    <span className="font-black text-ice">🧊{p.profile.freezes}</span>
-                    <span className="font-black text-xp-ink">{p.xp}🥕</span>
+              ))}
+            </div>
+            <div className="mt-2">
+              <ProgressBar value={progress.total} max={target} color="var(--head)" height={8} />
+              <div className="mt-1 text-center text-xs font-bold text-ink/70">{goalLine}</div>
+            </div>
+          </div>
+          <nav aria-label="Bölümler" className="relative mt-3 grid grid-cols-2 gap-2.5">
+            {cats.map((c, i) => (
+              <Link key={c.href} href={c.href} className={`flex items-center gap-2.5 rounded-[1.2rem] p-3 ${glassLight} ${i === cats.length - 1 ? "col-span-2" : ""}`}>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white" style={{ background: c.tone }}>
+                  <Icon name={c.icon} size={18} strokeWidth={2} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-black text-ink">{c.label}</span>
+                  <span className="block truncate text-xs font-semibold text-ink/65">{c.sub}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {badgesSection}
+        {howItWorks}
+      </>
+    );
+
+  // ---------------------------------------------------------------- 3: koyu cam, seviye halkaları
+  const ring = (p: typeof A, c: ReturnType<typeof colorOf>) => {
+    const pct = p.level.needed ? p.level.intoLevel / p.level.needed : 0;
+    const R = 40, C = 2 * Math.PI * R;
+    return (
+      <div className="relative grid h-24 w-24 place-items-center">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
+          <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="7" />
+          <circle cx="50" cy="50" r={R} fill="none" stroke={c.bg} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
+        </svg>
+        <Avatar emoji={p.profile.emoji} color={p.profile.color} size={62} />
+        <span className="absolute -bottom-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-black" style={{ color: c.dark }}>Sv. {p.level.level}</span>
+      </div>
+    );
+  };
+  if (v === "3")
+    return (
+      <>
+        {hero}
+        <div className="relative -mx-1 overflow-hidden rounded-[1.8rem] p-3 text-white" style={{ background: "linear-gradient(160deg, var(--head), var(--brand-dark) 70%)" }}>
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute -top-12 -left-10 h-48 w-48 rounded-full opacity-70 blur-3xl" style={{ background: cA.bg }} />
+            <div className="absolute top-10 -right-12 h-48 w-48 rounded-full opacity-70 blur-3xl" style={{ background: cB.bg }} />
+            <div className="absolute bottom-6 left-1/3 h-40 w-40 rounded-full opacity-40 blur-3xl" style={{ background: "var(--accent)" }} />
+          </div>
+          <div className={`relative rounded-[1.4rem] p-4 ${glassDark}`}>
+            <div className="flex items-start justify-around text-center">
+              {[[A, cA], [Bp, cB]].map(([p, c]) => (
+                <div key={(p as typeof A).profile.id} className="flex flex-col items-center">
+                  {ring(p as typeof A, c as typeof cA)}
+                  <div className="mt-2 font-black">{(p as typeof A).profile.name}</div>
+                  <div className="text-[11px] font-semibold text-white/70">{(p as typeof A).level.title}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-5 gap-1 text-center">
+              {metrics.map((m) => (
+                <div key={m.label} className="rounded-xl bg-white/10 px-1 py-2">
+                  <div className="text-base">{m.emoji}</div>
+                  <div className="text-[13px] font-black">{m.a}<span className="text-white/50"> · </span>{m.b}</div>
+                  <div className="text-[9px] leading-tight font-semibold text-white/70">{m.label}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, (progress.total / Math.max(1, target)) * 100)}%` }} />
+            </div>
+            <div className="mt-1 text-center text-xs font-bold text-white/80">{goalLine}</div>
+          </div>
+          <nav aria-label="Bölümler" className="relative mt-3 grid grid-cols-3 gap-2">
+            {cats.map((c) => (
+              <Link key={c.href} href={c.href} className={`flex aspect-square flex-col justify-between rounded-[1.2rem] p-2.5 ${glassDark}`}>
+                <span className="text-2xl">{c.emoji}</span>
+                <span>
+                  <span className="block text-[13px] leading-tight font-black">{c.label}</span>
+                  <span className="block truncate text-[11px] font-semibold text-white/70">{c.sub}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {badgesSection}
+        {howItWorks}
+      </>
+    );
+
+  // ---------------------------------------------------------------- 4: yan yana profil kartları + fotoğraflı kategori kartları
+  if (v === "4")
+    return (
+      <>
+        {hero}
+        <div className="grid grid-cols-2 gap-2.5">
+          {[[A, cA, Bp], [Bp, cB, A]].map(([p0, c0]) => {
+            const p = p0 as typeof A, c = c0 as typeof cA;
+            return (
+              <div key={p.profile.id} className="relative overflow-hidden rounded-[1.5rem] p-3 text-white" style={{ background: `linear-gradient(160deg, ${c.bg}, ${c.dark})` }}>
+                <div aria-hidden className="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-white/20 blur-xl" />
+                <div className="relative flex items-center gap-2">
+                  <Avatar emoji={p.profile.emoji} color={p.profile.color} size={40} ring />
+                  <div className="min-w-0">
+                    <div className="truncate font-black">{p.profile.name}</div>
+                    <div className="text-[11px] font-semibold text-white/80">Sv. {p.level.level} · {p.level.title}</div>
                   </div>
+                </div>
+                <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
+                  <div className="h-full rounded-full bg-white" style={{ width: `${p.level.needed ? (p.level.intoLevel / p.level.needed) * 100 : 0}%` }} />
+                </div>
+                <div className={`relative mt-3 grid grid-cols-2 gap-1.5 rounded-xl p-2 text-center ${glassDark}`}>
+                  {metrics.slice(0, 4).map((m) => (
+                    <div key={m.label}>
+                      <div className="text-base font-black">{p === A ? m.a : m.b}</div>
+                      <div className="text-[10px] font-semibold text-white/80">{m.emoji} {m.label}</div>
+                    </div>
+                  ))}
                 </div>
               </div>
             );
           })}
         </div>
-        {badgesCompact}
-        {howItWorks}
-      </>
-    );
-
-  // ---------------------------------------------------------------- B: çift kartı
-  if (v === "b")
-    return (
-      <>
-        <Hero title="Biz" desc={<>{me.name} & {partner.name} · ortak köşeniz</>} />
-        <div className="rounded-[1.6rem] p-4 text-white shadow-lg" style={{ background: "linear-gradient(150deg, var(--head), var(--brand-dark))" }}>
-          <div className="flex items-center justify-between">
-            {people.map((p, i) => (
-              <div key={p.profile.id} className={`flex items-center gap-2 ${i ? "flex-row-reverse text-right" : ""}`}>
-                <Avatar emoji={p.profile.emoji} color={p.profile.color} size={48} ring />
-                <div>
-                  <div className="font-black">{p.profile.name}</div>
-                  <div className="text-xs font-semibold text-white/75">Sv. {p.level.level} · 🔥{p.streak} · 🧊{p.profile.freezes}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex items-end justify-between">
-            <div>
-              <div className="text-xs font-bold tracking-wide text-white/70 uppercase">Haftalık ortak hedef</div>
-              <div className="font-serif text-3xl">{progress.total} <span className="text-lg text-white/70">/ {target} 🥕</span></div>
-            </div>
-            <div className="text-right text-xs font-semibold text-white/75">{goalsDone} kez başardınız<br />{reached ? "Bu hafta tamam 🎉" : `${target - progress.total} kaldı · +50 🥕`}</div>
-          </div>
-          <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full rounded-full bg-white" style={{ width: `${goalPct}%` }} />
-          </div>
-        </div>
-        <nav aria-label="Birlikte" className="mt-4 grid grid-cols-3 gap-y-4">
-          {tiles.map((t) => (
-            <Link key={t.href} href={t.href} className="flex flex-col items-center text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-[1.1rem] bg-surface text-brand shadow-[0_3px_0_var(--line)]">
-                <Icon name={t.icon} size={24} strokeWidth={2} />
+        <div className="mt-2 rounded-full bg-surface px-3 py-2 text-center text-xs font-bold text-ink/80">{goalLine}</div>
+        <nav aria-label="Bölümler" className="mt-3 grid grid-cols-2 gap-2.5">
+          {cats.map((c, i) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className={`relative flex h-28 flex-col justify-end overflow-hidden rounded-[1.3rem] p-2 ${i === cats.length - 1 ? "col-span-2" : ""}`}
+              style={{ background: `linear-gradient(transparent 30%, rgba(0,0,0,.25)), var(--hero-photo) ${(i * 37) % 100}% ${(i * 53) % 100}% / 260%` }}
+            >
+              <span className="absolute top-2 left-2 grid h-8 w-8 place-items-center rounded-full text-white" style={{ background: c.tone }}>
+                <Icon name={c.icon} size={17} strokeWidth={2} />
               </span>
-              <span className="mt-1.5 text-sm font-black text-ink">{t.label}</span>
-              <span className="text-[11px] font-bold text-muted">{t.sub}</span>
+              <span className={`rounded-xl px-2.5 py-1.5 text-white ${glassDark}`}>
+                <span className="block text-sm font-black">{c.label}</span>
+                <span className="block truncate text-[11px] font-semibold text-white/80">{c.sub}</span>
+              </span>
             </Link>
           ))}
         </nav>
-        <Link href="/konum" className="card mt-4 flex items-center gap-2 p-3 text-sm font-black">
-          <span className="text-lg">📍</span>
-          <span className="min-w-0 flex-1 truncate">{locText}</span>
-          {mySharing && <span className="chip bg-sage-soft text-sage-ink">Konumun açık</span>}
-          <span className="text-brand">›</span>
-        </Link>
-        {questionSong}
-        <SectionTitle right={<span className="text-sm font-bold text-muted">{earnedCount(me.id) + earnedCount(partner.id)} kazanıldı</span>}>🏅 Rozetler</SectionTitle>
-        <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1">
-          {[me, partner].flatMap((p) =>
-            BADGES.filter((b) => owned(p.id).has(b.id)).map((b) => (
-              <div key={`${p.id}-${b.id}`} className="card flex w-24 shrink-0 snap-start flex-col items-center p-2.5 text-center" title={b.description}>
-                <span className="text-3xl">{b.emoji}</span>
-                <span className="mt-1 text-xs leading-tight font-black">{b.name}</span>
-                <span className="mt-0.5 text-[10px] font-bold text-muted">{p.emoji} {p.name}</span>
-              </div>
-            )),
-          )}
-        </div>
-        <details className="mt-2 px-1">
-          <summary className="cursor-pointer list-none text-sm font-extrabold text-brand">Kilitli rozetleri göster ›</summary>
-          <ul className="mt-2 space-y-1.5">
-            {BADGES.map((b) => (
-              <li key={b.id} className="flex items-center gap-2 text-sm">
-                <span className="text-lg">{b.emoji}</span>
-                <span className="font-extrabold">{b.name}</span>
-                <span className="text-xs font-semibold text-muted">· {b.description}</span>
-                <span className="ml-auto text-xs">{[me, partner].filter((p) => owned(p.id).has(b.id)).map((p) => p.emoji).join(" ")}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-        {howItWorks}
-      </>
-    );
-
-  // ---------------------------------------------------------------- C: sade liste
-  if (v === "c")
-    return (
-      <>
-        <Hero title="Biz" desc={<>{me.name} & {partner.name} · ortak köşeniz</>} />
-        <nav aria-label="Birlikte" className="card mt-1 divide-y divide-line overflow-hidden p-0">
-          {[...tiles, { href: "/konum", icon: "pin" as IconName, label: "Konum", sub: partnerLoc ? locText.replace(`${partner.name} · `, "") : mySharing ? "Açık" : "Paylaşım kapalı", tone: "ice" }].map((t) => (
-            <Link key={t.href} href={t.href} className="flex items-center gap-3 px-3.5 py-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[0.7rem] text-white" style={{ background: toneBg[t.tone] }}>
-                <Icon name={t.icon} size={19} strokeWidth={2} />
-              </span>
-              <span className="flex-1 text-[15px] font-black text-ink">{t.label}</span>
-              <span className="text-sm font-bold text-muted">{t.sub}</span>
-              <span className="text-lg font-black text-muted">›</span>
-            </Link>
-          ))}
-        </nav>
-        {questionSong}
-        <SectionTitle>🏆 Bu hafta</SectionTitle>
-        <div className="card p-4">
-          <div className="flex items-center justify-between">
-            <div className="font-black">Ortak hedef · {progress.total}/{target} 🥕</div>
-            <GoalEditor target={target} />
-          </div>
-          <div className="mt-2"><ProgressBar value={progress.total} max={target} color="var(--brand)" height={12} /></div>
-          <div className="mt-1 text-xs font-bold text-muted">{reached ? "Tamam 🎉 ikinize +50 🥕 verildi" : `${target - progress.total} havuç kaldı · ${goalsDone} kez başardınız`}</div>
-          <div className="mt-4 space-y-3">
-            {people.map((p) => {
-              const c = colorOf(p.profile.color);
-              return (
-                <div key={p.profile.id} className="flex items-center gap-3">
-                  <Avatar emoji={p.profile.emoji} color={p.profile.color} size={42} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between">
-                      <span className="font-black">{p.profile.name} <span className="text-xs font-bold" style={{ color: c.dark }}>Sv. {p.level.level} · {p.level.title}</span></span>
-                      <span className="text-sm font-black text-xp-ink">{p.xp} 🥕</span>
-                    </div>
-                    <div className="mt-1"><ProgressBar value={p.level.intoLevel} max={p.level.needed} color={c.bg} height={7} /></div>
-                    <div className="mt-1 text-xs font-bold text-muted">🔥 {p.streak} gün seri · 🧊 {p.profile.freezes} joker · 🏅 {earnedCount(p.profile.id)}/{BADGES.length} rozet</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <details className="card mt-3 p-4">
-          <summary className="flex cursor-pointer list-none items-center justify-between font-black">
-            <span>🏅 Rozetler</span>
-            <span className="text-sm font-bold text-muted">{earnedCount(me.id)} · {earnedCount(partner.id)} ›</span>
-          </summary>
-          <ul className="mt-3 space-y-2">
-            {BADGES.map((b) => {
-              const who = [me, partner].filter((p) => owned(p.id).has(b.id));
-              return (
-                <li key={b.id} className="flex items-center gap-2 text-sm">
-                  <span className={`text-xl ${who.length ? "" : "opacity-35 grayscale"}`}>{b.emoji}</span>
-                  <span className="min-w-0 flex-1"><span className="font-extrabold">{b.name}</span> <span className="text-xs font-semibold text-muted">· {b.description}</span></span>
-                  <span className="text-sm">{who.map((p) => p.emoji).join(" ")}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
+        {badgesSection}
         {howItWorks}
       </>
     );
