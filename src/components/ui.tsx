@@ -108,3 +108,14 @@ export function Empty({ emoji, children }: { emoji: string; children: React.Reac
     </div>
   );
 }
+
+/** Cam yüzeylerin arkasındaki yumuşak renkli lekeler. Kapsayıcısı `relative` olmalı. */
+export function Blobs({ a = "var(--head)", b = "var(--accent)", c = "var(--rose)" }: { a?: string; b?: string; c?: string }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-[1] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_6%,black_85%,transparent)]">
+      <div className="absolute -top-8 -left-20 h-72 w-72 rounded-full opacity-35 blur-3xl" style={{ background: a }} />
+      <div className="absolute top-1/3 -right-20 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: b }} />
+      <div className="absolute bottom-0 left-1/4 h-64 w-64 rounded-full opacity-35 blur-3xl" style={{ background: c }} />
+    </div>
+  );
+}

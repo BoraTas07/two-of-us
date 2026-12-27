@@ -19,6 +19,7 @@ export default function TaskCard({
   today,
   subsOpen = true,
   variant = "card",
+  look,
 }: {
   item: TaskItem;
   me: Person;
@@ -28,7 +29,10 @@ export default function TaskCard({
   subsOpen?: boolean;
   /** "row": kart çerçevesi olmadan, bir listenin satırı olarak */
   variant?: "card" | "row";
+  /** "glass": buzlu cam görünümü (emoji kutusu, büyük daire, sağda havuç) */
+  look?: "glass";
 }) {
+  const glass = look === "glass";
   const [isPending, start] = useTransition();
   const [done, setDone] = useOptimistic(item.done);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +83,7 @@ export default function TaskCard({
   // Sade bilgi satırı: "37 havuç · her gün · 20:00" + gerekiyorsa küçük renkli etiketler
   const facts: string[] = [];
   if (item.private) facts.push("🔒 gizli");
-  facts.push(`${subCount ? subTotal : item.xp} 🥕`);
+  if (!glass) facts.push(`${subCount ? subTotal : item.xp} 🥕`);
   if (item.target > 1) facts.push(`${item.count}/${item.target}${isWater(item) ? " bardak" : ""}`);
   if (item.shared) facts.push("birlikte");
   if (item.kind === "habit") facts.push(`🔥 ${item.habitStreak} gün`);
@@ -105,7 +109,7 @@ export default function TaskCard({
   if (!item.canComplete && !done && item.blockedReason) tags.push(<span key="b">{item.blockedReason}</span>);
 
   // Soldaki daire: dokununca tamamla / (kendi tamamlamansa) geri al
-  const ring = "flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full transition-colors";
+  const ring = `flex ${glass ? "h-[30px] w-[30px]" : "h-[26px] w-[26px]"} shrink-0 items-center justify-center rounded-full transition-colors`;
   let check: React.ReactNode;
   if (done?.status === "approved") {
     check = (
@@ -145,12 +149,25 @@ export default function TaskCard({
   }
 
   return (
-    <div className={variant === "row" ? "py-2.5" : "card px-4 py-3"}>
+    <div
+      className={
+        glass
+          ? `${variant === "row" ? "py-2.5" : "glass rounded-[1.3rem] px-3.5 py-3"} transition-opacity ${done?.status === "approved" ? "opacity-70" : ""}`
+          : variant === "row"
+            ? "py-2.5"
+            : "card px-4 py-3"
+      }
+    >
       <div className="flex items-center gap-3">
         {check}
+        {glass && (
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[0.9rem] bg-white/55 text-xl shadow-[inset_0_0_0_1px_rgba(255,255,255,.7)]" aria-hidden>
+            {item.emoji && item.emoji !== "✅" ? item.emoji : "✓"}
+          </span>
+        )}
         <Link href={`/gorevler/${item.id}`} className="min-w-0 flex-1">
-          <div className={`leading-snug ${done?.status === "approved" ? "text-muted line-through" : ""}`}>
-            {item.emoji && item.emoji !== "✅" && <span className="mr-1">{item.emoji}</span>}
+          <div className={`leading-snug ${glass ? "text-[15px] font-semibold" : ""} ${done?.status === "approved" ? "text-muted line-through" : ""}`}>
+            {!glass && item.emoji && item.emoji !== "✅" && <span className="mr-1">{item.emoji}</span>}
             {item.title}
           </div>
           <div className="mt-0.5 text-xs text-muted">
@@ -163,6 +180,9 @@ export default function TaskCard({
           </div>
         </Link>
         {done && !mineDone && doneBy && <span className="shrink-0 text-sm" title={`${doneBy.name} bitirdi`}>{doneBy.emoji}</span>}
+        {glass && !(subCount > 0 && !done && item.canComplete && subDone < subCount) && (
+          <span className="shrink-0 rounded-full bg-xp-soft/80 px-2 py-0.5 text-xs font-bold text-xp-ink">{subCount ? subTotal : item.xp} 🥕</span>
+        )}
         {!done && item.canComplete && subCount > 0 && subDone < subCount && (
           <button onClick={complete} disabled={isPending} className="shrink-0 text-xs font-semibold text-brand">
             Hepsini bitir

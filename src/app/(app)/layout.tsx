@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import ThemeFx from "@/components/theme-fx";
 import { currentTheme } from "@/lib/theme-server";
 import { balanceOf } from "@/lib/shop";
+import SwipeNav from "@/components/swipe-nav";
 import BottomNav from "@/components/bottom-nav";
 import AppBridge from "@/components/app-bridge";
 import AutoRefresh from "@/components/auto-refresh";
@@ -63,7 +64,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
         </div>
       </header>
-      <main className="relative z-[1] px-4 pt-2 pb-24">{children}</main>
+      <main className="relative z-[1] px-4 pt-2 pb-24">
+        <SwipeNav>{children}</SwipeNav>
+      </main>
       <div
         className="foot"
         style={{

@@ -1,0 +1,211 @@
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.0.2.2:3000
+- Environments: .env.local
+✓ Ready in 555ms
+✓ Running next.config.ts took 151ms
+
+○ Compiling /giris ...
+⨯ Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:31)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                               ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 5432,
+  digest: '1320300959'
+}
+ GET /giris 500 in 558ms (next.js: 249ms, application-code: 308ms)
+[browser] Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:32)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                                ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; (src/app/error.tsx:8:13)
+⨯ Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:31)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                               ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 5432,
+  digest: '1320300959'
+}
+ GET /giris 500 in 64ms (next.js: 1.6ms, application-code: 63ms)
+[browser] Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:32)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                                ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; (src/app/error.tsx:8:13)
+⨯ Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:31)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                               ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 5432,
+  digest: '1320300959'
+}
+ GET /giris 500 in 65ms (next.js: 1.3ms, application-code: 64ms)
+[browser] Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:32)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                                ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; (src/app/error.tsx:8:13)
+⨯ Error: connect ECONNREFUSED 127.0.0.1:5432
+    at Object.apply (src/lib/db.ts:41:31)
+  39 | /** `sql\`select ...\`` şeklinde kullanılır; bağlantı ilk sorguda kurulur. */
+  40 | export const sql = new Proxy(function () {} as unknown as postgres.Sql, {
+> 41 |   apply: (_t, _this, args) => (client() as unknown as (...a: unknown[]) => unknown)(...args),
+     |                               ^
+  42 |   get: (_t, prop) => {
+  43 |     const c = client() as unknown as Record<string | symbol, unknown>;
+  44 |     const v = c[prop]; {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 5432,
+  digest: '1320300959'
+}
+ GET /giris 500 in 67ms (next.js: 1.4ms, application-code: 65ms)
+ GET /giris 200 in 133ms (next.js: 1.8ms, application-code: 131ms)
+ GET / 200 in 199ms (next.js: 31ms, application-code: 168ms)
+ POST /giris 200 in 442ms (next.js: 1.4ms, application-code: 441ms)
+  └─ ƒ loginAction(undefined, {}) in 63ms src/app/actions.ts
+ GET / 200 in 362ms (next.js: 2ms, application-code: 360ms)
+ GET /giris 200 in 48ms (next.js: 1.6ms, application-code: 47ms)
+ GET / 200 in 109ms (next.js: 1.3ms, application-code: 108ms)
+ POST /giris 200 in 175ms (next.js: 1.4ms, application-code: 174ms)
+  └─ ƒ loginAction(undefined, {}) in 48ms src/app/actions.ts
+ GET /gorevler 200 in 178ms (next.js: 14ms, application-code: 164ms)
+ GET /giris 200 in 44ms (next.js: 1.2ms, application-code: 43ms)
+ GET / 200 in 88ms (next.js: 1.1ms, application-code: 87ms)
+ POST /giris 200 in 163ms (next.js: 0.9ms, application-code: 162ms)
+  └─ ƒ loginAction(undefined, {}) in 51ms src/app/actions.ts
+ GET /takvim 200 in 150ms (next.js: 11ms, application-code: 139ms)
+✓ Compiled in 715ms
+✓ Compiled in 150ms
+✓ Compiled in 85ms
+ GET /giris 200 in 60ms (next.js: 3ms, application-code: 58ms)
+ GET / 200 in 181ms (next.js: 10ms, application-code: 171ms)
+ POST /giris 200 in 321ms (next.js: 1.0ms, application-code: 320ms)
+  └─ ƒ loginAction(undefined, {}) in 67ms src/app/actions.ts
+ GET /?g=0 200 in 219ms (next.js: 1.4ms, application-code: 218ms)
+ GET /giris 200 in 42ms (next.js: 0.9ms, application-code: 41ms)
+ GET / 200 in 79ms (next.js: 1.1ms, application-code: 78ms)
+ POST /giris 200 in 145ms (next.js: 0.8ms, application-code: 144ms)
+  └─ ƒ loginAction(undefined, {}) in 50ms src/app/actions.ts
+ GET /?g=1 200 in 194ms (next.js: 1.0ms, application-code: 193ms)
+ GET /giris 200 in 38ms (next.js: 1.0ms, application-code: 37ms)
+ GET / 200 in 74ms (next.js: 1.1ms, application-code: 72ms)
+ POST /giris 200 in 138ms (next.js: 1.2ms, application-code: 137ms)
+  └─ ƒ loginAction(undefined, {}) in 48ms src/app/actions.ts
+ GET /?g=2 200 in 135ms (next.js: 1.1ms, application-code: 134ms)
+ GET /giris 200 in 39ms (next.js: 1.0ms, application-code: 38ms)
+ GET / 200 in 80ms (next.js: 0.9ms, application-code: 80ms)
+ POST /giris 200 in 155ms (next.js: 1.5ms, application-code: 153ms)
+  └─ ƒ loginAction(undefined, {}) in 59ms src/app/actions.ts
+ GET /?g=3 200 in 167ms (next.js: 1.5ms, application-code: 166ms)
+✓ Compiled in 86ms
+✓ Compiled in 22ms
+✓ Compiled in 33ms
+✓ Compiled in 30ms
+✓ Compiled in 30ms
+✓ Compiled in 96ms
+ GET /giris 200 in 60ms (next.js: 1.8ms, application-code: 58ms)
+ GET / 200 in 100ms (next.js: 1.6ms, application-code: 99ms)
+ POST /giris 200 in 186ms (next.js: 1.0ms, application-code: 185ms)
+  └─ ƒ loginAction(undefined, {}) in 56ms src/app/actions.ts
+ GET /takvim?g=1 200 in 181ms (next.js: 3ms, application-code: 178ms)
+ GET /giris 200 in 49ms (next.js: 1.1ms, application-code: 48ms)
+ GET / 200 in 85ms (next.js: 1.1ms, application-code: 84ms)
+ POST /giris 200 in 165ms (next.js: 1.0ms, application-code: 164ms)
+  └─ ƒ loginAction(undefined, {}) in 60ms src/app/actions.ts
+ GET /takvim?g=2 200 in 146ms (next.js: 1.7ms, application-code: 144ms)
+ GET /giris 200 in 44ms (next.js: 0.8ms, application-code: 43ms)
+ GET / 200 in 105ms (next.js: 1.6ms, application-code: 103ms)
+ POST /giris 200 in 193ms (next.js: 1.1ms, application-code: 192ms)
+  └─ ƒ loginAction(undefined, {}) in 70ms src/app/actions.ts
+ GET /takvim?g=3 200 in 119ms (next.js: 1.1ms, application-code: 118ms)
+ GET /giris 200 in 43ms (next.js: 0.8ms, application-code: 42ms)
+ GET / 200 in 88ms (next.js: 1.1ms, application-code: 87ms)
+ POST /giris 200 in 170ms (next.js: 1.0ms, application-code: 169ms)
+  └─ ƒ loginAction(undefined, {}) in 65ms src/app/actions.ts
+ GET /gorevler?g=1 200 in 143ms (next.js: 2ms, application-code: 141ms)
+ GET /giris 200 in 45ms (next.js: 1.0ms, application-code: 44ms)
+ GET / 200 in 97ms (next.js: 1.2ms, application-code: 95ms)
+ POST /giris 200 in 162ms (next.js: 1.1ms, application-code: 161ms)
+  └─ ƒ loginAction(undefined, {}) in 47ms src/app/actions.ts
+ GET /gorevler?g=3 200 in 142ms (next.js: 0.9ms, application-code: 141ms)
+ GET /giris 200 in 58ms (next.js: 1.1ms, application-code: 57ms)
+ GET / 200 in 87ms (next.js: 1.0ms, application-code: 86ms)
+ POST /giris 200 in 154ms (next.js: 1.0ms, application-code: 153ms)
+  └─ ƒ loginAction(undefined, {}) in 47ms src/app/actions.ts
+ GET /takvim?g=2 200 in 215ms (next.js: 1.5ms, application-code: 213ms)
+ GET /giris 200 in 44ms (next.js: 1.4ms, application-code: 42ms)
+ GET / 200 in 98ms (next.js: 1.1ms, application-code: 97ms)
+ POST /giris 200 in 168ms (next.js: 1.1ms, application-code: 167ms)
+  └─ ƒ loginAction(undefined, {}) in 54ms src/app/actions.ts
+ GET /gorevler 200 in 50ms (next.js: 4ms, application-code: 46ms)
+ GET /biz 200 in 119ms (next.js: 16ms, application-code: 103ms)
+ GET /takvim 200 in 34ms (next.js: 1.9ms, application-code: 32ms)
+ GET /biz 200 in 64ms (next.js: 1.3ms, application-code: 63ms)
+ GET /takvim?g=1 200 in 112ms (next.js: 1.3ms, application-code: 111ms)
+ GET /giris 200 in 58ms (next.js: 1.2ms, application-code: 57ms)
+ GET / 200 in 105ms (next.js: 1.2ms, application-code: 104ms)
+ POST /giris 200 in 190ms (next.js: 1.2ms, application-code: 189ms)
+  └─ ƒ loginAction(undefined, {}) in 63ms src/app/actions.ts
+ GET /takvim 200 in 115ms (next.js: 0.9ms, application-code: 114ms)
+ GET /giris 200 in 36ms (next.js: 1.0ms, application-code: 35ms)
+ GET / 200 in 98ms (next.js: 1.2ms, application-code: 97ms)
+ POST /giris 200 in 177ms (next.js: 0.9ms, application-code: 176ms)
+  └─ ƒ loginAction(undefined, {}) in 60ms src/app/actions.ts
+ GET /?g=0 200 in 144ms (next.js: 0.8ms, application-code: 143ms)
+ GET /giris 200 in 49ms (next.js: 0.9ms, application-code: 48ms)
+ GET / 200 in 98ms (next.js: 1.2ms, application-code: 97ms)
+ POST /giris 200 in 161ms (next.js: 1.0ms, application-code: 160ms)
+  └─ ƒ loginAction(undefined, {}) in 49ms src/app/actions.ts
+ GET /?g=1 200 in 179ms (next.js: 0.9ms, application-code: 178ms)
+ GET /giris 200 in 45ms (next.js: 0.9ms, application-code: 44ms)
+ GET / 200 in 83ms (next.js: 1.0ms, application-code: 82ms)
+ POST /giris 200 in 147ms (next.js: 1.1ms, application-code: 146ms)
+  └─ ƒ loginAction(undefined, {}) in 50ms src/app/actions.ts
+ GET /?g=2 200 in 145ms (next.js: 1.0ms, application-code: 144ms)
+ GET /giris 200 in 46ms (next.js: 1.0ms, application-code: 45ms)
+ GET / 200 in 82ms (next.js: 0.9ms, application-code: 81ms)
+ POST /giris 200 in 146ms (next.js: 0.8ms, application-code: 145ms)
+  └─ ƒ loginAction(undefined, {}) in 49ms src/app/actions.ts
+ GET /?g=3 200 in 147ms (next.js: 0.8ms, application-code: 146ms)

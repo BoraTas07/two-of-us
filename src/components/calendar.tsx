@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { deleteEventAction, saveEventAction } from "@/app/actions";
 import { expand, shortTime, timeText, vibeBackground, VIBE_COLORS, VIBE_PATTERNS, type CalEvent, type EventKind, type Repeat } from "@/lib/events-core";
-import { addDays, formatLong, MONTHS, weekday, WEEKDAYS_SHORT } from "@/lib/time";
+import { addDays, formatLong, MONTHS, weekday, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "@/lib/time";
 import { Portal } from "./photo";
 
 type Person = { id: number; name: string; emoji: string; bg: string; soft: string };
@@ -23,12 +23,15 @@ export default function Calendar({
   partner,
   today,
   initialDay,
+  look,
 }: {
   events: CalEvent[];
   me: Person;
   partner: Person;
   today: string;
   initialDay: string;
+  /** Tasarım önizlemesi */
+  look?: "1" | "2" | "3";
 }) {
   const [month, setMonth] = useState(initialDay.slice(0, 7));
   const [day, setDay] = useState(initialDay);
@@ -48,6 +51,34 @@ export default function Calendar({
   const who = (ev: CalEvent) => (ev.person_id === me.id ? me : ev.person_id === partner.id ? partner : null);
   const [y, m] = month.split("-").map(Number);
   const dayList = occ.get(day) ?? [];
+  const newEvent = () =>
+    setEditing({ start_date: day, end_date: day, all_day: true, kind: "etkinlik", repeat: "none", repeat_days: [], person_id: null, vibe_color: null, vibe_pattern: null });
+
+  if (look)
+    return (
+      <>
+        <CalendarLook
+          look={look}
+          shown={shown}
+          occ={occ}
+          cells={cells}
+          month={month}
+          setMonth={setMonth}
+          day={day}
+          setDay={setDay}
+          today={today}
+          me={me}
+          partner={partner}
+          filter={filter}
+          setFilter={setFilter}
+          onEdit={setEditing}
+          onNew={newEvent}
+          colorOf={colorOf}
+          who={who}
+        />
+        {editing && <EventSheet ev={editing} me={me} partner={partner} onClose={() => setEditing(null)} />}
+      </>
+    );
 
   return (
     <div>
@@ -194,6 +225,373 @@ export default function Calendar({
 
       {editing && <EventSheet ev={editing} me={me} partner={partner} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+type Filter = "hepsi" | "ben" | "o" | "ortak" | "calisma";
+type Occ = Map<string, { ev: CalEvent; first: boolean }[]>;
+
+function CalendarLook({
+  look,
+  shown,
+  occ,
+  cells,
+  month,
+  setMonth,
+  day,
+  setDay,
+  today,
+  me,
+  partner,
+  filter,
+  setFilter,
+  onEdit,
+  onNew,
+  colorOf,
+  who,
+}: {
+  look: "1" | "2" | "3";
+  shown: CalEvent[];
+  occ: Occ;
+  cells: string[];
+  month: string;
+  setMonth: (m: string) => void;
+  day: string;
+  setDay: (d: string) => void;
+  today: string;
+  me: Person;
+  partner: Person;
+  filter: Filter;
+  setFilter: (f: Filter) => void;
+  onEdit: (ev: CalEvent) => void;
+  onNew: () => void;
+  colorOf: (ev: CalEvent) => { bg: string; soft: string };
+  who: (ev: CalEvent) => Person | null;
+}) {
+  const [y, m] = month.split("-").map(Number);
+  const [showMonth, setShowMonth] = useState(false);
+  // Şu anki saat çizgisi (sunucu saatiyle değil, telefonun saatiyle)
+  const [nowMin, setNowMin] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => {
+      const n = new Date();
+      setNowMin(n.getHours() * 60 + n.getMinutes());
+    };
+    tick();
+    const t = setInterval(tick, 60000);
+    return () => clearInterval(t);
+  }, []);
+  const goToday = () => {
+    setMonth(today.slice(0, 7));
+    setDay(today);
+  };
+  const pick = (d: string) => {
+    setDay(d);
+    if (d.slice(0, 7) !== month) setMonth(d.slice(0, 7));
+  };
+
+  const filters = (
+    <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5" data-noswipe>
+      {(
+        [
+          ["hepsi", "Hepsi", null],
+          ["ben", me.name, me.bg],
+          ["o", partner.name, partner.bg],
+          ["ortak", "Ortak", "var(--brand)"],
+          ["calisma", "Çalışma", null],
+        ] as const
+      ).map(([k, label, dot]) => (
+        <button
+          key={k}
+          onClick={() => setFilter(k)}
+          className={`chip shrink-0 px-3 py-1.5 ${filter === k ? "bg-brand text-on-brand" : "bg-white/50 text-ink/70"}`}
+        >
+          {dot && <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: dot }} />}
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  // Ay ızgarası: kenarlıksız yuvarlak günler, etkinlikler renkli noktalar
+  const grid = (compact: boolean) => (
+    <div data-noswipe>
+      <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-ink/50">
+        {WEEKDAYS_SHORT.map((w) => (
+          <div key={w} className="py-1">
+            {w.slice(0, compact ? 1 : 3)}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((d) => {
+          const all = occ.get(d) ?? [];
+          const vibe = all.find((o) => o.ev.kind === "vibe")?.ev;
+          const list = all.filter((o) => o.ev.kind !== "vibe");
+          const inMonth = d.slice(0, 7) === month;
+          const sel = d === day;
+          const isToday = d === today;
+          return (
+            <button
+              key={d}
+              onClick={() => pick(d)}
+              className={`relative flex flex-col items-center rounded-[0.9rem] pt-1.5 transition ${compact ? "h-11" : "h-[3.6rem]"} ${inMonth ? "" : "opacity-35"} ${
+                sel ? "ring-2 ring-brand" : ""
+              } ${!vibe && sel ? "bg-white/70" : !vibe ? "hover:bg-white/40" : ""}`}
+              style={vibe ? { background: vibeBackground(vibe), color: "#fff" } : undefined}
+              aria-label={`${formatLong(d)}${vibe ? `, ${vibe.title}` : ""}${list.length ? `, ${list.length} etkinlik` : ""}`}
+              aria-pressed={sel}
+            >
+              <span
+                className={`grid h-6 min-w-6 place-items-center rounded-full px-1 text-[13px] font-semibold ${
+                  isToday ? (vibe ? "bg-white text-ink" : "bg-brand text-on-brand") : ""
+                }`}
+              >
+                {Number(d.slice(8))}
+              </span>
+              {!compact && vibe && (
+                <span className="mt-0.5 max-w-full truncate px-1 text-[9px] leading-3 font-semibold drop-shadow-[0_1px_1px_rgb(0_0_0/0.35)]">{vibe.title}</span>
+              )}
+              <span className="absolute bottom-1.5 flex gap-[3px]">
+                {list.slice(0, 3).map(({ ev }) => (
+                  <span
+                    key={ev.id}
+                    className={`h-[5px] rounded-full ${ev.kind === "calisma" ? "w-2.5 opacity-60" : "w-[5px]"}`}
+                    style={{ background: vibe ? "#fff" : colorOf(ev).bg }}
+                  />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const header = (
+    <div className="flex items-center gap-2">
+      <button onClick={goToday} className="min-w-0 flex-1 text-left" title="Bugüne dön">
+        <span className="font-serif text-2xl">{MONTHS[m - 1]}</span> <span className="text-lg text-ink/50">{y}</span>
+      </button>
+      {(month !== today.slice(0, 7) || day !== today) && (
+        <button onClick={goToday} className="chip bg-white/60 px-2.5 py-1 text-ink/80">
+          Bugün
+        </button>
+      )}
+      <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Önceki ay">
+        ‹
+      </button>
+      <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Sonraki ay">
+        ›
+      </button>
+    </div>
+  );
+
+  const eventRow = ({ ev }: { ev: CalEvent }) => {
+    const c = colorOf(ev);
+    const p = who(ev);
+    return (
+      <button key={ev.id} className="glass flex w-full items-center gap-3 rounded-[1.2rem] p-3 text-left" onClick={() => onEdit(ev)}>
+        {ev.kind === "vibe" ? (
+          <span className="h-11 w-11 shrink-0 rounded-[0.9rem]" style={{ background: vibeBackground(ev) }} />
+        ) : (
+          <span className="flex w-11 shrink-0 flex-col items-center text-center">
+            <span className="text-sm font-bold">{ev.all_day || !ev.start_time ? "Tüm" : ev.start_time}</span>
+            <span className="text-[11px] text-ink/55">{ev.all_day || !ev.start_time ? "gün" : (ev.end_time ?? "")}</span>
+          </span>
+        )}
+        <span className="w-1 self-stretch rounded-full" style={{ background: ev.kind === "vibe" ? "transparent" : c.bg }} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{ev.title}</span>
+          <span className="block text-xs text-ink/60">
+            {ev.kind === "calisma" ? "Çalışma" : ev.kind === "vibe" ? "Vibe" : "Etkinlik"}
+            {ev.repeat !== "none" ? " · tekrarlı" : ""}
+            {ev.remind ? " · ⏰" : ""}
+            {ev.notes ? ` · ${ev.notes}` : ""}
+          </span>
+        </span>
+        <span className="text-lg" title={p ? p.name : "İkimiz"}>
+          {p ? p.emoji : `${me.emoji}${partner.emoji}`}
+        </span>
+      </button>
+    );
+  };
+
+  const dayList = occ.get(day) ?? [];
+  const dayHead = (
+    <div className="mt-5 flex items-end justify-between px-1">
+      <div>
+        <div className="text-xs font-semibold tracking-wider text-ink/55 uppercase">{day === today ? "Bugün" : WEEKDAYS_LONG[weekday(day)]}</div>
+        <h2 className="font-serif text-2xl">{formatLong(day).split(" ").slice(0, 2).join(" ")}</h2>
+      </div>
+      <button className="btn bg-brand px-3.5 py-2 text-sm text-on-brand" onClick={onNew}>
+        + Ekle
+      </button>
+    </div>
+  );
+  const empty = <p className="glass rounded-[1.2rem] p-4 text-center text-sm text-ink/60">Bu gün boş. Bir şey planlayın mı? 💫</p>;
+
+  // ---------------------------------------------------------------- 1: cam ay + gün ajandası
+  if (look === "1")
+    return (
+      <>
+        <div className="glass rounded-[1.7rem] p-3.5">
+          {header}
+          <div className="mt-3">{grid(false)}</div>
+          {filters}
+        </div>
+        {dayHead}
+        <div className="mt-2 space-y-2">{dayList.length ? dayList.map(eventRow) : empty}</div>
+      </>
+    );
+
+  // ---------------------------------------------------------------- 2: küçük ay + yaklaşanlar listesi
+  if (look === "2") {
+    const upto = addDays(day, 14);
+    // Çalışma saatleri her gün tekrarlanıp listeyi kalabalıklaştırmasın: sadece "Çalışma" filtresinde
+    const ahead = expand(filter === "calisma" ? shown : shown.filter((e) => e.kind !== "calisma"), day, upto);
+    const days = [...ahead.keys()].sort().filter((d) => (ahead.get(d) ?? []).length);
+    return (
+      <>
+        <div className="glass rounded-[1.7rem] p-3.5">
+          {header}
+          <div className="mt-2">{grid(true)}</div>
+          {filters}
+        </div>
+        <div className="mt-5 flex items-end justify-between px-1">
+          <h2 className="font-serif text-2xl">Yaklaşanlar</h2>
+          <button className="btn bg-brand px-3.5 py-2 text-sm text-on-brand" onClick={onNew}>
+            + Ekle
+          </button>
+        </div>
+        <div className="mt-2 space-y-3">
+          {days.length === 0 && empty}
+          {days.map((d) => (
+            <div key={d} className="flex gap-3">
+              <button onClick={() => pick(d)} className={`flex w-12 shrink-0 flex-col items-center self-start rounded-2xl py-2 ${d === today ? "bg-brand text-on-brand" : "glass"}`}>
+                <span className="text-[10px] font-semibold uppercase opacity-75">{WEEKDAYS_SHORT[weekday(d)]}</span>
+                <span className="font-serif text-xl leading-none">{Number(d.slice(8))}</span>
+                <span className="text-[10px] opacity-70">{MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}</span>
+              </button>
+              <div className="min-w-0 flex-1 space-y-2">{(ahead.get(d) ?? []).map(eventRow)}</div>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  // ---------------------------------------------------------------- 3: hafta şeridi + saatlik gün planı
+  const ws = addDays(day, -weekday(day));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+  const weekOcc = expand(shown, week[0], week[6]);
+  const H0 = 7, H1 = 24, PX = 44;
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const timed = dayList.filter(({ ev }) => !ev.all_day && ev.start_time && ev.kind !== "vibe");
+  const allDay = dayList.filter(({ ev }) => ev.all_day || !ev.start_time || ev.kind === "vibe");
+  // Çakışanlar yan yana
+  const cols: number[] = [];
+  const lanes: string[] = [];
+  timed.forEach(({ ev }, i) => {
+    const st = ev.start_time!;
+    let lane = lanes.findIndex((end) => end <= st);
+    if (lane < 0) lane = lanes.length;
+    lanes[lane] = ev.end_time ?? st;
+    cols[i] = lane;
+  });
+  const laneCount = Math.max(1, lanes.length);
+  return (
+    <>
+      <div className="glass rounded-[1.7rem] p-3.5">
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowMonth(!showMonth)} className="min-w-0 flex-1 text-left">
+            <span className="font-serif text-2xl">{MONTHS[Number(day.slice(5, 7)) - 1]}</span>{" "}
+            <span className="text-lg text-ink/50">{day.slice(0, 4)}</span> <span className="text-sm text-ink/50">{showMonth ? "▴" : "▾"}</span>
+          </button>
+          {day !== today && (
+            <button onClick={goToday} className="chip bg-white/60 px-2.5 py-1 text-ink/80">
+              Bugün
+            </button>
+          )}
+          <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => pick(addDays(day, -7))} aria-label="Önceki hafta">
+            ‹
+          </button>
+          <button className="grid h-9 w-9 place-items-center rounded-full bg-white/60 text-lg" onClick={() => pick(addDays(day, 7))} aria-label="Sonraki hafta">
+            ›
+          </button>
+        </div>
+        {showMonth ? (
+          <div className="mt-2">{grid(true)}</div>
+        ) : (
+          <div className="mt-3 grid grid-cols-7 gap-1" data-noswipe>
+            {week.map((d) => {
+              const list = weekOcc.get(d) ?? [];
+              const vibe = list.find((o) => o.ev.kind === "vibe")?.ev;
+              const sel = d === day;
+              return (
+                <button
+                  key={d}
+                  onClick={() => pick(d)}
+                  className={`flex flex-col items-center rounded-2xl py-2 ${sel ? "bg-brand text-on-brand shadow-md" : vibe ? "text-white" : "bg-white/40"}`}
+                  style={!sel && vibe ? { background: vibeBackground(vibe) } : undefined}
+                >
+                  <span className="text-[10px] font-semibold uppercase opacity-75">{WEEKDAYS_SHORT[weekday(d)]}</span>
+                  <span className={`font-serif text-lg leading-tight ${d === today && !sel ? "underline decoration-2 underline-offset-4" : ""}`}>{Number(d.slice(8))}</span>
+                  <span className="mt-0.5 flex h-1.5 gap-[2px]">
+                    {list
+                      .filter((o) => o.ev.kind !== "vibe")
+                      .slice(0, 3)
+                      .map(({ ev }) => (
+                        <span key={ev.id} className="h-1.5 w-1.5 rounded-full" style={{ background: sel || vibe ? "#fff" : colorOf(ev).bg }} />
+                      ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {filters}
+      </div>
+      {dayHead}
+      {allDay.length > 0 && <div className="mt-2 space-y-2">{allDay.map(eventRow)}</div>}
+      <div className="glass relative mt-2 overflow-hidden rounded-[1.4rem] py-2 pr-2" style={{ height: (H1 - H0) * PX + 16 }}>
+        {Array.from({ length: H1 - H0 + 1 }, (_, i) => (
+          <div key={i} className="absolute right-2 left-0 flex items-center gap-2" style={{ top: 8 + i * PX - 7 }}>
+            <span className="w-11 text-right text-[10px] font-semibold text-ink/45">{String(H0 + i).padStart(2, "0")}:00</span>
+            <span className="h-px flex-1 bg-ink/10" />
+          </div>
+        ))}
+        {day === today && nowMin !== null && nowMin >= H0 * 60 && nowMin <= H1 * 60 && (
+          <div className="absolute right-2 left-12 z-[2] flex items-center" style={{ top: 8 + ((nowMin - H0 * 60) / 60) * PX }}>
+            <span className="h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-danger" />
+            <span className="h-[2px] flex-1 bg-danger" />
+          </div>
+        )}
+        {timed.map(({ ev }, i) => {
+          const st = Math.max(toMin(ev.start_time!), H0 * 60);
+          const en = Math.min(ev.end_time ? toMin(ev.end_time) : st + 60, H1 * 60);
+          const c = colorOf(ev);
+          const w = `calc((100% - 3.5rem) / ${laneCount})`;
+          return (
+            <button
+              key={ev.id}
+              onClick={() => onEdit(ev)}
+              className="absolute z-[1] overflow-hidden rounded-xl px-2 py-1 text-left text-white shadow-sm"
+              style={{
+                top: 8 + ((st - H0 * 60) / 60) * PX,
+                height: Math.max(26, ((en - st) / 60) * PX - 3),
+                left: `calc(3.25rem + ${w} * ${cols[i]})`,
+                width: `calc(${w} - 4px)`,
+                background: ev.kind === "calisma" ? `color-mix(in srgb, ${c.bg} 55%, transparent)` : c.bg,
+              }}
+            >
+              <span className="block truncate text-xs font-semibold">{ev.title}</span>
+              <span className="block truncate text-[10px] opacity-85">{timeText(ev)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
