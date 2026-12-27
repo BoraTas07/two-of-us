@@ -1,28 +1,39 @@
 import Hero from "@/components/hero";
 import { requireUser } from "@/lib/auth";
-import { songHistory } from "@/lib/songs";
+import { songHistory, songsForDay } from "@/lib/songs";
 import { formatLong, formatRelative, todayStr } from "@/lib/time";
-import { SongPlayer } from "@/components/song-card";
-import { Empty } from "@/components/ui";
+import SongCard, { SongPlayer } from "@/components/song-card";
+import { Empty, SectionTitle } from "@/components/ui";
 
 export const metadata = { title: "Şarkılarımız — Two Of Us" };
 
 export default async function SongsPage() {
   const { me, partner } = await requireUser();
-  const songs = await songHistory(90);
   const today = todayStr();
+  const [all, todays] = await Promise.all([songHistory(90), songsForDay(today)]);
+  const songs = all.filter((s) => s.day !== today);
   const days = [...new Set(songs.map((s) => s.day))];
 
   return (
     <>
-      <Hero back="/biz#sarki" title="Şarkılarımız" desc="Günün şarkılarınızın arşivi." />
+      <Hero back="/biz" title="Şarkılarımız" desc="Her gün birbirinize bir şarkı." />
+
+      <section id="bugun" className="scroll-mt-24">
+        <SectionTitle>🎵 Günün şarkısı</SectionTitle>
+        <SongCard
+          mine={todays.find((x) => x.profile_id === me.id) ?? null}
+          theirs={todays.find((x) => x.profile_id === partner.id) ?? null}
+          partner={{ name: partner.name, emoji: partner.emoji }}
+        />
+      </section>
+      <SectionTitle>📼 Arşiv</SectionTitle>
 
       {days.length === 0 ? (
-        <div className="mt-4">
-          <Empty emoji="🎵">Henüz şarkı paylaşılmadı. Biz sekmesinden ilk şarkıyı paylaş!</Empty>
+        <div>
+          <Empty emoji="🎵">Önceki günlerden şarkı yok. Bugünün şarkısını yukarıdan paylaş!</Empty>
         </div>
       ) : (
-        <div className="mt-4 space-y-4">
+        <div className="space-y-4">
           {days.map((d) => (
             <section key={d}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted">

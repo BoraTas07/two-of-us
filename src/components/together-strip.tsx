@@ -38,7 +38,7 @@ export default async function TogetherStrip({ me, partner, today }: { me: Profil
 
   const items: Item[] = [
     {
-      href: "/biz#soru",
+      href: "/sorular",
       icon: "question",
       title: "Günün sorusu",
       sub: iAnswered ? (theyAnswered ? "Cevaplar açık" : "Cevap bekleniyor") : theyAnswered ? `${partner.name} cevapladı` : "Cevapla, +5",
@@ -53,7 +53,7 @@ export default async function TogetherStrip({ me, partner, today }: { me: Profil
       badge: unseen.count,
     },
     {
-      href: "/biz#sarki",
+      href: "/sarkilar",
       icon: "music",
       title: "Şarkı",
       sub: theirSong ? theirSong.title : mySong ? "Paylaştın" : "Paylaş",

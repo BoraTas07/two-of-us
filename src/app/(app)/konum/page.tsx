@@ -41,7 +41,7 @@ export default async function LocationPage() {
 
   return (
     <>
-      <Hero back="/biz#konum" title="Canlı konum" desc="Uygulama açıkken konumlarınız anlık olarak güncellenir." />
+      <Hero back="/biz" title="Canlı konum" desc="Uygulama açıkken konumlarınız anlık olarak güncellenir." />
 
       <LiveLocation
         initial={{ me: person(me, myLoc, mySharing, true), partner: person(partner, partnerLoc, partnerSharing, false), now: new Date().toISOString() }}

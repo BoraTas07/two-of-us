@@ -77,7 +77,7 @@ export async function answerQuestion(me: Profile, partner: Profile, text: string
   notifyLater(partner.id, {
     title: other ? `💬 ${me.name} de cevapladı` : `❓ ${me.name} günün sorusunu cevapladı`,
     body: other ? `"${q.text}" — cevaplarınızı karşılaştırın!` : `Sen de cevapla, onun cevabını gör: "${q.text}"`,
-    url: "/biz#soru",
+    url: "/sorular",
     tag: `question-${q.day}`,
   });
   return null;
